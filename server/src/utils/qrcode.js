@@ -22,16 +22,21 @@ export const signQrPayload = (payload) => {
   return { ...payload, sig };
 };
 
+// Verifies the signature and returns true if valid, false otherwise.
 export const verifyQrSignature = (signed) => {
   if (!signed || typeof signed !== "object" || !signed.sig) return false;
+
   const { sig, ...payload } = signed;
+
   const expected = crypto
     .createHmac("sha256", env.qrSecret)
     .update(canonical(payload))
     .digest("hex");
-  const a = Buffer.from(String(sig));
-  const b = Buffer.from(expected);
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
+
+  return crypto.timingSafeEqual(
+    Buffer.from(sig, "hex"),
+    Buffer.from(expected, "hex")
+  );
 };
 
 // Encodes any string into a PNG data URL.

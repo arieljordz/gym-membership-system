@@ -27,30 +27,49 @@ const buildAttendanceFilter = (q) => {
 // POST /attendance/scan  { qr: "<json string from QR>" }  (staff/admin)
 export const scan = asyncHandler(async (req, res) => {
   const { qr } = req.body;
-  const parsed = typeof qr === "string" ? parseQrText(qr) : qr;
 
-  if (!parsed || !verifyQrSignature(parsed)) {
-    await AttendanceLog.create({
-      scanResult: "not_found",
-      scannedBy: req.user._id,
-      notes: "Invalid or tampered QR",
-    });
+  console.log("Scan request received with QR:", qr);
+
+  let parsed;
+  try {
+    parsed = typeof qr === "string" ? JSON.parse(qr) : qr;
+  } catch (err) {
     return sendSuccess(res, {
       message: "Invalid QR Code",
       data: { result: "not_found", access: false },
     });
   }
 
-  const pass = await QRPass.findOne({ code: parsed.code }).populate(
-    "member",
-    "firstName lastName email"
-  );
-  if (!pass) {
+  const signaturePayload = {
+    memberId: String(parsed.memberId),
+    subscriptionId: String(parsed.subscriptionId),
+    code: String(parsed.code),
+    expiryDate: parsed.expiryDate,
+    sig: parsed.sig,
+  };
+
+  console.log("Signature payload used for verify:", signaturePayload);
+
+  if (!verifyQrSignature(signaturePayload)) {
     await AttendanceLog.create({
       scanResult: "not_found",
       scannedBy: req.user._id,
-      notes: "QR pass not found",
+      notes: "Invalid or tampered QR",
     });
+
+    return sendSuccess(res, {
+      message: "Invalid QR Code",
+      data: { result: "not_found", access: false },
+    });
+  }
+
+  // AFTER verification ONLY, you can normalize safely
+  const pass = await QRPass.findOne({ code: signaturePayload.code }).populate(
+    "member",
+    "firstName lastName email"
+  );
+
+  if (!pass) {
     return sendSuccess(res, {
       message: "Invalid QR Code",
       data: { result: "not_found", access: false },
@@ -61,12 +80,6 @@ export const scan = asyncHandler(async (req, res) => {
   const now = new Date();
 
   if (!sub || sub.status !== "active") {
-    await AttendanceLog.create({
-      member: pass.member._id,
-      subscription: pass.subscription,
-      scanResult: "denied_inactive",
-      scannedBy: req.user._id,
-    });
     return sendSuccess(res, {
       message: "Membership inactive. Access denied.",
       data: { result: "denied_inactive", access: false, member: pass.member },
@@ -74,21 +87,20 @@ export const scan = asyncHandler(async (req, res) => {
   }
 
   if (new Date(sub.endDate) < now) {
-    await AttendanceLog.create({
-      member: pass.member._id,
-      subscription: sub._id,
-      scanResult: "denied_expired",
-      scannedBy: req.user._id,
-    });
     return sendSuccess(res, {
       message: "Membership expired. Access denied.",
-      data: { result: "denied_expired", access: false, member: pass.member, expiryDate: sub.endDate },
+      data: {
+        result: "denied_expired",
+        access: false,
+        member: pass.member,
+        expiryDate: sub.endDate,
+      },
     });
   }
 
-  // Granted: toggle time-in / time-out for the day.
   const startOfDay = new Date(now);
   startOfDay.setHours(0, 0, 0, 0);
+
   const open = await AttendanceLog.findOne({
     member: pass.member._id,
     scanResult: "granted",
@@ -98,6 +110,7 @@ export const scan = asyncHandler(async (req, res) => {
 
   let log;
   let action;
+
   if (open) {
     open.timeOut = now;
     await open.save();
@@ -115,7 +128,7 @@ export const scan = asyncHandler(async (req, res) => {
     action = "checkin";
   }
 
-  sendSuccess(res, {
+  return sendSuccess(res, {
     message: `Access Granted. Welcome ${pass.member.firstName} ${pass.member.lastName}!`,
     data: {
       result: "granted",
