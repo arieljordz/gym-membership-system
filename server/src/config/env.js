@@ -2,9 +2,23 @@ import dotenv from "dotenv";
 
 dotenv.config();
 
+// The gym's local time zone. Day boundaries (today's check-ins, report date
+// filters, dashboard charts) and cron schedules all use it, regardless of the
+// host's clock (cloud hosts usually run on UTC). Setting process.env.TZ here,
+// before any dates are created, makes Node's local-time Date methods use it.
+const timezone = process.env.APP_TIMEZONE || "Asia/Manila";
+try {
+  new Intl.DateTimeFormat("en-US", { timeZone: timezone });
+} catch {
+  throw new Error(`Invalid APP_TIMEZONE "${timezone}" (use an IANA name like "Asia/Manila")`);
+}
+process.env.TZ = timezone;
+
 const env = {
   nodeEnv: process.env.NODE_ENV || "development",
   isProd: process.env.NODE_ENV === "production",
+  isTest: process.env.NODE_ENV === "test",
+  timezone,
   port: parseInt(process.env.PORT || "5000", 10),
   clientUrl: process.env.CLIENT_URL || "http://localhost:5173",
   mongoUri: process.env.MONGO_URI || "mongodb://127.0.0.1:27017/gym_membership",

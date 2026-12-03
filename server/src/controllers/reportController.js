@@ -4,19 +4,9 @@ import { sendExcel, sendPdf } from "../utils/exporters.js";
 import Subscription from "../models/Subscription.js";
 import Payment from "../models/Payment.js";
 import AttendanceLog from "../models/AttendanceLog.js";
+import { dateRangeFilter } from "../utils/dates.js";
 
-const dateRange = (q, field) => {
-  const { dateFrom, dateTo } = q;
-  if (!dateFrom && !dateTo) return {};
-  const range = {};
-  if (dateFrom) range.$gte = new Date(dateFrom);
-  if (dateTo) {
-    const d = new Date(dateTo);
-    d.setHours(23, 59, 59, 999);
-    range.$lte = d;
-  }
-  return { [field]: range };
-};
+const dateRange = (q, field) => dateRangeFilter(q, field);
 
 const respond = (res, { format, filename, title, columns, rows, summary }) => {
   if (format === "excel") return sendExcel(res, { filename: `${filename}.xlsx`, sheetName: title, columns, rows });

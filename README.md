@@ -127,12 +127,17 @@ Open **http://localhost:5173**.
 | `PORT` | API port | `5000` |
 | `CLIENT_URL` | Frontend origin (CORS) | `http://localhost:5173` |
 | `MONGO_URI` | MongoDB connection string | `mongodb://127.0.0.1:27017/gym_membership` |
-| `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET` | JWT signing secrets | change in prod |
+| `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET` | JWT signing secrets (must differ) | **required in prod**, ≥ 32 chars |
 | `JWT_ACCESS_EXPIRES` / `JWT_REFRESH_EXPIRES` | Token lifetimes | `15m` / `7d` |
-| `QR_SECRET` | HMAC secret for signing QR passes | change in prod |
+| `QR_SECRET` | HMAC secret for signing QR passes | **required in prod**, ≥ 32 chars |
+| `APP_TIMEZONE` | Gym's IANA time zone: day boundaries, reports, dashboard, reminder schedule | `Asia/Manila` |
 | `SMTP_*` / `EMAIL_FROM` | Email delivery (optional; logs to console if unset) | — |
 | `CLOUDINARY_*` | Image uploads (optional; falls back to local `/uploads`) | — |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Seed admin credentials | see table above |
+
+With `NODE_ENV=production` the API refuses to start if `MONGO_URI`, `CLIENT_URL`,
+`JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` or `QR_SECRET` is missing, too short or
+still a development default, and `npm run seed` refuses to run (it wipes all data).
 
 ---
 
@@ -167,6 +172,9 @@ exportable from the Attendance page.
 - `npm run dev` — start API with nodemon
 - `npm start` — start API
 - `npm run seed` — seed demo data
+- `npm test` — API tests (Node's built-in test runner). Needs a MongoDB server at
+  `TEST_MONGO_URL` (default `mongodb://127.0.0.1:27017`); each test file uses its
+  own throwaway database. CI runs these and the client build on every push/PR.
 
 **client**
 - `npm run dev` — Vite dev server

@@ -4,6 +4,8 @@ import User from "../models/User.js";
 import Subscription from "../models/Subscription.js";
 import Payment from "../models/Payment.js";
 import AttendanceLog from "../models/AttendanceLog.js";
+import env from "../config/env.js";
+import { dateKey } from "../utils/dates.js";
 
 const sumAmount = async (match) => {
   const r = await Payment.aggregate([{ $match: match }, { $group: { _id: null, t: { $sum: "$amount" } } }]);
@@ -41,11 +43,11 @@ export const adminDashboard = asyncHandler(async (_req, res) => {
   const [revenueByDay, attByDay, planDist] = await Promise.all([
     Payment.aggregate([
       { $match: { status: "approved", reviewedAt: { $gte: startOfWeek } } },
-      { $group: { _id: { $dateToString: { format: "%Y-%m-%d", date: "$reviewedAt" } }, total: { $sum: "$amount" } } },
+      { $group: { _id: { $dateToString: { format: "%Y-%m-%d", date: "$reviewedAt", timezone: env.timezone } }, total: { $sum: "$amount" } } },
     ]),
     AttendanceLog.aggregate([
       { $match: { scanResult: "granted", date: { $gte: startOfWeek } } },
-      { $group: { _id: { $dateToString: { format: "%Y-%m-%d", date: "$date" } }, count: { $sum: 1 } } },
+      { $group: { _id: { $dateToString: { format: "%Y-%m-%d", date: "$date", timezone: env.timezone } }, count: { $sum: 1 } } },
     ]),
     Subscription.aggregate([
       { $match: { status: "active" } },
@@ -56,7 +58,8 @@ export const adminDashboard = asyncHandler(async (_req, res) => {
     ]),
   ]);
 
-  const key = (d) => d.toISOString().slice(0, 10);
+  // Local calendar day, matching the timezone-aware $dateToString above.
+  const key = dateKey;
   const last7 = [...Array(7)].map((_, i) => {
     const d = new Date(startOfToday);
     d.setDate(d.getDate() - (6 - i));

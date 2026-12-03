@@ -6,21 +6,13 @@ import { sendExcel, sendPdf } from "../utils/exporters.js";
 import QRPass from "../models/QRPass.js";
 import Subscription from "../models/Subscription.js";
 import AttendanceLog from "../models/AttendanceLog.js";
+import { dateRangeFilter, startOfDay } from "../utils/dates.js";
 
 const buildAttendanceFilter = (q) => {
-  const { member, result, dateFrom, dateTo } = q;
-  const filter = {};
+  const { member, result } = q;
+  const filter = { ...dateRangeFilter(q, "date") };
   if (member) filter.member = member;
   if (result) filter.scanResult = result;
-  if (dateFrom || dateTo) {
-    filter.date = {};
-    if (dateFrom) filter.date.$gte = new Date(dateFrom);
-    if (dateTo) {
-      const d = new Date(dateTo);
-      d.setHours(23, 59, 59, 999);
-      filter.date.$lte = d;
-    }
-  }
   return filter;
 };
 
@@ -140,8 +132,7 @@ export const scan = asyncHandler(async (req, res) => {
     });
   }
 
-  const startOfDay = new Date(now);
-  startOfDay.setHours(0, 0, 0, 0);
+  const todayStart = startOfDay(now);
 
   // Atomically close today's open session, if any, so two scanners can't both
   // act on the same open log.
@@ -149,7 +140,7 @@ export const scan = asyncHandler(async (req, res) => {
     {
       member: member._id,
       scanResult: "granted",
-      timeIn: { $gte: startOfDay },
+      timeIn: { $gte: todayStart },
       timeOut: null,
     },
     { $set: { timeOut: now } },
