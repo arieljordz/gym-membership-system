@@ -16,7 +16,8 @@ export default function Scanner() {
     try {
       const { data } = await api.post("/attendance/scan", { qr: text });
       setResult(data.data);
-      if (data.data.access) toast.success(data.message);
+      if (data.data.action === "duplicate") toast.info(data.message);
+      else if (data.data.access) toast.success(data.message);
       else toast.warning(data.message);
     } catch (e) {
       toast.error(getErrorMessage(e));
@@ -123,7 +124,13 @@ export default function Scanner() {
                     </h5>
                   )}
                   {result.access && result.action && (
-                    <span className="badge bg-success text-uppercase">{result.action}</span>
+                    <span
+                      className={`badge text-uppercase ${
+                        result.action === "duplicate" ? "bg-info text-dark" : "bg-success"
+                      }`}
+                    >
+                      {result.action === "duplicate" ? "Already scanned" : result.action}
+                    </span>
                   )}
                   {result.expiryDate && (
                     <p className="text-muted small mt-2 mb-0">Expires: {formatDate(result.expiryDate)}</p>

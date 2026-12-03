@@ -24,9 +24,12 @@ export const signQrPayload = (payload) => {
 
 // Verifies the signature and returns true if valid, false otherwise.
 export const verifyQrSignature = (signed) => {
-  if (!signed || typeof signed !== "object" || !signed.sig) return false;
+  if (!signed || typeof signed !== "object") return false;
 
   const { sig, ...payload } = signed;
+  // SHA-256 HMAC hex digest is always 64 hex chars. Reject anything else up
+  // front: timingSafeEqual throws when buffer lengths differ.
+  if (typeof sig !== "string" || !/^[0-9a-f]{64}$/i.test(sig)) return false;
 
   const expected = crypto
     .createHmac("sha256", env.qrSecret)
