@@ -24,20 +24,43 @@ const buildAttendanceFilter = (q) => {
   return filter;
 };
 
+// Ignore repeat scans of the same member within this window so a QR held in
+// front of the camera (or scanned twice by accident) doesn't check the member
+// in and immediately out again.
+const SCAN_COOLDOWN_MS = 60 * 1000;
+
+const publicMember = (m) =>
+  m ? { _id: m._id, firstName: m.firstName, lastName: m.lastName, email: m.email } : undefined;
+
 // POST /attendance/scan  { qr: "<json string from QR>" }  (staff/admin)
 export const scan = asyncHandler(async (req, res) => {
   const { qr } = req.body;
+  const now = new Date();
 
-  console.log("Scan request received with QR:", qr);
+  // Every scan outcome is written to the attendance log so reports are complete.
+  const deny = async ({ result, message, notes, member, subscription, extra = {} }) => {
+    await AttendanceLog.create({
+      member: member?._id,
+      subscription: subscription?._id,
+      date: now,
+      scanResult: result,
+      scannedBy: req.user._id,
+      notes: notes || message,
+    });
+    return sendSuccess(res, {
+      message,
+      data: { result, access: false, member: publicMember(member), ...extra },
+    });
+  };
 
-  let parsed;
+  let parsed = null;
   try {
     parsed = typeof qr === "string" ? JSON.parse(qr) : qr;
-  } catch (err) {
-    return sendSuccess(res, {
-      message: "Invalid QR Code",
-      data: { result: "not_found", access: false },
-    });
+  } catch {
+    parsed = null;
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return deny({ result: "not_found", message: "Invalid QR Code", notes: "Unreadable QR payload" });
   }
 
   const signaturePayload = {
@@ -48,52 +71,71 @@ export const scan = asyncHandler(async (req, res) => {
     sig: parsed.sig,
   };
 
-  console.log("Signature payload used for verify:", signaturePayload);
-
   if (!verifyQrSignature(signaturePayload)) {
-    await AttendanceLog.create({
-      scanResult: "not_found",
-      scannedBy: req.user._id,
-      notes: "Invalid or tampered QR",
-    });
-
-    return sendSuccess(res, {
-      message: "Invalid QR Code",
-      data: { result: "not_found", access: false },
-    });
+    return deny({ result: "not_found", message: "Invalid QR Code", notes: "Invalid or tampered QR" });
   }
 
-  // AFTER verification ONLY, you can normalize safely
   const pass = await QRPass.findOne({ code: signaturePayload.code }).populate(
     "member",
-    "firstName lastName email"
+    "firstName lastName email status"
   );
 
-  if (!pass) {
-    return sendSuccess(res, {
-      message: "Invalid QR Code",
-      data: { result: "not_found", access: false },
-    });
+  if (
+    !pass ||
+    !pass.member ||
+    String(pass.member._id) !== signaturePayload.memberId ||
+    String(pass.subscription) !== signaturePayload.subscriptionId
+  ) {
+    return deny({ result: "not_found", message: "Invalid QR Code", notes: "QR pass not found or superseded" });
+  }
+
+  const member = pass.member;
+
+  if (member.status === "disabled") {
+    return deny({ result: "denied_inactive", message: "Account disabled. Access denied.", member });
+  }
+  if (!pass.active) {
+    return deny({ result: "denied_inactive", message: "QR pass has been revoked. Access denied.", member });
   }
 
   const sub = await Subscription.findById(pass.subscription);
-  const now = new Date();
 
   if (!sub || sub.status !== "active") {
-    return sendSuccess(res, {
+    return deny({
+      result: "denied_inactive",
       message: "Membership inactive. Access denied.",
-      data: { result: "denied_inactive", access: false, member: pass.member },
+      member,
+      subscription: sub,
     });
   }
 
-  if (new Date(sub.endDate) < now) {
-    return sendSuccess(res, {
+  if (!sub.endDate || new Date(sub.endDate) < now) {
+    return deny({
+      result: "denied_expired",
       message: "Membership expired. Access denied.",
+      member,
+      subscription: sub,
+      extra: { expiryDate: sub.endDate },
+    });
+  }
+
+  const recentCutoff = new Date(now.getTime() - SCAN_COOLDOWN_MS);
+  const recent = await AttendanceLog.findOne({
+    member: member._id,
+    scanResult: "granted",
+    $or: [{ timeIn: { $gte: recentCutoff } }, { timeOut: { $gte: recentCutoff } }],
+  }).sort({ updatedAt: -1 });
+
+  if (recent) {
+    return sendSuccess(res, {
+      message: `${member.firstName} ${member.lastName} was already scanned just now.`,
       data: {
-        result: "denied_expired",
-        access: false,
-        member: pass.member,
+        result: "granted",
+        access: true,
+        action: "duplicate",
+        member: publicMember(member),
         expiryDate: sub.endDate,
+        log: recent,
       },
     });
   }
@@ -101,24 +143,23 @@ export const scan = asyncHandler(async (req, res) => {
   const startOfDay = new Date(now);
   startOfDay.setHours(0, 0, 0, 0);
 
-  const open = await AttendanceLog.findOne({
-    member: pass.member._id,
-    scanResult: "granted",
-    timeIn: { $gte: startOfDay },
-    timeOut: null,
-  }).sort({ timeIn: -1 });
+  // Atomically close today's open session, if any, so two scanners can't both
+  // act on the same open log.
+  let log = await AttendanceLog.findOneAndUpdate(
+    {
+      member: member._id,
+      scanResult: "granted",
+      timeIn: { $gte: startOfDay },
+      timeOut: null,
+    },
+    { $set: { timeOut: now } },
+    { sort: { timeIn: -1 }, new: true }
+  );
+  let action = "checkout";
 
-  let log;
-  let action;
-
-  if (open) {
-    open.timeOut = now;
-    await open.save();
-    log = open;
-    action = "checkout";
-  } else {
+  if (!log) {
     log = await AttendanceLog.create({
-      member: pass.member._id,
+      member: member._id,
       subscription: sub._id,
       date: now,
       timeIn: now,
@@ -129,12 +170,15 @@ export const scan = asyncHandler(async (req, res) => {
   }
 
   return sendSuccess(res, {
-    message: `Access Granted. Welcome ${pass.member.firstName} ${pass.member.lastName}!`,
+    message:
+      action === "checkin"
+        ? `Access Granted. Welcome ${member.firstName} ${member.lastName}!`
+        : `Checked out. Goodbye ${member.firstName} ${member.lastName}!`,
     data: {
       result: "granted",
       access: true,
       action,
-      member: pass.member,
+      member: publicMember(member),
       expiryDate: sub.endDate,
       log,
     },

@@ -1,6 +1,7 @@
 import MembershipPlan from "../models/MembershipPlan.js";
 import Promotion from "../models/Promotion.js";
 import QRPass from "../models/QRPass.js";
+import Subscription from "../models/Subscription.js";
 import { randomToken } from "../utils/token.js";
 import { signQrPayload, generateQrDataUrl } from "../utils/qrcode.js";
 
@@ -54,13 +55,39 @@ export const generateQrPassForSubscription = async (subscription, member) => {
 };
 
 // Sets the active window based on the plan duration and flips status to active.
+//
+// - Only a *pending* subscription can be activated, and the flip is a single
+//   conditional update, so approving twice (or two admins at once) can never
+//   reset the dates of an already-active membership.
+// - Early renewal: if the member still has active time left on another
+//   subscription, the new one starts when that one ends, so no paid days are lost.
+//
+// Returns the updated subscription document (also copied onto the passed-in
+// doc), or null if it was no longer pending.
 export const activateSubscription = async (subscription) => {
   const plan = await MembershipPlan.findById(subscription.plan);
-  const start = new Date();
+  if (!plan) throw new Error("Membership plan not found for subscription");
+
+  const now = new Date();
+  const latestActive = await Subscription.findOne({
+    _id: { $ne: subscription._id },
+    member: subscription.member,
+    status: "active",
+    endDate: { $gt: now },
+  })
+    .sort({ endDate: -1 })
+    .select("endDate");
+
+  const start = latestActive ? new Date(latestActive.endDate) : now;
   const end = new Date(start.getTime() + plan.durationDays * DAY_MS);
-  subscription.startDate = start;
-  subscription.endDate = end;
-  subscription.status = "active";
-  await subscription.save();
-  return subscription;
+
+  const updated = await Subscription.findOneAndUpdate(
+    { _id: subscription._id, status: "pending" },
+    { $set: { startDate: start, endDate: end, status: "active" } },
+    { new: true }
+  );
+  if (!updated) return null;
+
+  subscription.set({ startDate: updated.startDate, endDate: updated.endDate, status: updated.status });
+  return updated;
 };

@@ -13,12 +13,30 @@ import { notify } from "../services/notificationService.js";
 import { recordAudit } from "../middleware/audit.js";
 
 export const submitPayment = asyncHandler(async (req, res) => {
-  const { subscriptionId, amount, method, referenceNumber } = req.body;
+  // `amount` from the client is intentionally ignored: the amount due is always
+  // the server-computed subscription price.
+  const { subscriptionId, method, referenceNumber } = req.body;
+
+  const discardUpload = () => req.file && fs.unlink(req.file.path, () => {});
 
   const sub = await Subscription.findOne({ _id: subscriptionId, member: req.user._id });
-  if (!sub) throw ApiError.notFound("Subscription not found");
-  if (sub.status !== "pending") throw ApiError.badRequest("This subscription is not awaiting payment");
+  if (!sub) {
+    discardUpload();
+    throw ApiError.notFound("Subscription not found");
+  }
+  if (sub.status !== "pending") {
+    discardUpload();
+    throw ApiError.badRequest("This subscription is not awaiting payment");
+  }
   if (!req.file) throw ApiError.badRequest("Proof of payment image is required");
+
+  const alreadyPending = await Payment.exists({ subscription: sub._id, status: "pending" });
+  if (alreadyPending) {
+    discardUpload();
+    throw ApiError.conflict(
+      "A payment for this subscription is already awaiting review. Please wait for the admin's decision."
+    );
+  }
 
   let proofImage = `/uploads/${req.file.filename}`;
   let proofPublicId;
@@ -32,7 +50,7 @@ export const submitPayment = asyncHandler(async (req, res) => {
   const payment = await Payment.create({
     subscription: sub._id,
     member: req.user._id,
-    amount: amount ?? sub.finalPrice,
+    amount: sub.finalPrice,
     method,
     referenceNumber,
     proofImage,
@@ -85,18 +103,40 @@ export const getPayment = asyncHandler(async (req, res) => {
 });
 
 export const approvePayment = asyncHandler(async (req, res) => {
-  const payment = await Payment.findById(req.params.id).populate("member");
-  if (!payment) throw ApiError.notFound("Payment not found");
-  if (payment.status === "approved") throw ApiError.badRequest("Payment already approved");
+  const existing = await Payment.findById(req.params.id);
+  if (!existing) throw ApiError.notFound("Payment not found");
+  if (existing.status !== "pending") {
+    throw ApiError.badRequest(`Payment was already ${existing.status}`);
+  }
 
-  payment.status = "approved";
-  payment.reviewedBy = req.user._id;
-  payment.reviewedAt = new Date();
-  payment.rejectionReason = undefined;
-  await payment.save();
+  const sub = await Subscription.findById(existing.subscription);
+  if (!sub) throw ApiError.notFound("Subscription not found");
+  if (sub.status !== "pending") {
+    throw ApiError.badRequest(
+      `This subscription is already ${sub.status}, so this payment can't activate it. Reject it instead.`
+    );
+  }
 
-  const sub = await Subscription.findById(payment.subscription);
-  await activateSubscription(sub);
+  // Claim the payment atomically: only one approval can ever win.
+  const payment = await Payment.findOneAndUpdate(
+    { _id: existing._id, status: "pending" },
+    {
+      $set: { status: "approved", reviewedBy: req.user._id, reviewedAt: new Date() },
+      $unset: { rejectionReason: "" },
+    },
+    { new: true }
+  ).populate("member");
+  if (!payment) throw ApiError.conflict("Payment was already reviewed");
+
+  const activated = await activateSubscription(sub);
+  if (!activated) {
+    // Subscription changed state in the meantime: undo the claim.
+    await Payment.updateOne(
+      { _id: payment._id, status: "approved" },
+      { $set: { status: "pending" }, $unset: { reviewedBy: "", reviewedAt: "" } }
+    );
+    throw ApiError.conflict("Subscription is no longer awaiting payment");
+  }
   const qrPass = await generateQrPassForSubscription(sub, payment.member);
 
   await notify({
@@ -123,14 +163,25 @@ export const approvePayment = asyncHandler(async (req, res) => {
 
 export const rejectPayment = asyncHandler(async (req, res) => {
   const { reason } = req.body;
-  const payment = await Payment.findById(req.params.id).populate("member");
-  if (!payment) throw ApiError.notFound("Payment not found");
-
-  payment.status = "rejected";
-  payment.reviewedBy = req.user._id;
-  payment.reviewedAt = new Date();
-  payment.rejectionReason = reason;
-  await payment.save();
+  // Only pending payments can be rejected. Rejecting an approved payment used to
+  // leave the membership it activated running, which made no sense.
+  const payment = await Payment.findOneAndUpdate(
+    { _id: req.params.id, status: "pending" },
+    {
+      $set: {
+        status: "rejected",
+        reviewedBy: req.user._id,
+        reviewedAt: new Date(),
+        rejectionReason: reason,
+      },
+    },
+    { new: true }
+  ).populate("member");
+  if (!payment) {
+    const exists = await Payment.findById(req.params.id).select("status");
+    if (!exists) throw ApiError.notFound("Payment not found");
+    throw ApiError.badRequest(`Payment was already ${exists.status}`);
+  }
 
   await notify({
     user: payment.member,
