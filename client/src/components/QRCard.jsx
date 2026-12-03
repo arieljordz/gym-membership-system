@@ -20,7 +20,11 @@ export default function QRCard({ qrPass, subscription, user }) {
         </h6>
         <div className="text-muted small">{subscription?.plan?.name}</div>
         <div className="mt-2">
-          <span className="badge bg-success">Active</span>
+          {subscription?.status === "frozen" ? (
+            <span className="badge bg-info text-dark">Frozen</span>
+          ) : (
+            <span className="badge bg-success">Active</span>
+          )}
           <span className="badge bg-secondary ms-1">Expires {formatDate(subscription?.endDate)}</span>
         </div>
         <div className="mt-1 small text-muted">{daysLeft(subscription?.endDate)} day(s) remaining</div>

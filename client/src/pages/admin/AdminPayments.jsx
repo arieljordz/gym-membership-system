@@ -3,6 +3,7 @@ import { toast } from "react-toastify";
 import api, { getErrorMessage } from "../../api/axios.js";
 import Loader from "../../components/Loader.jsx";
 import Pagination from "../../components/Pagination.jsx";
+import { downloadFile } from "../../utils/download.js";
 import { peso, formatDateTime, titleCase } from "../../utils/format.js";
 
 export default function AdminPayments() {
@@ -121,6 +122,15 @@ export default function AdminPayments() {
                       {p.proofImage && (
                         <button className="btn btn-sm btn-outline-secondary me-1" onClick={() => openProof(p)}>
                           <i className="bi bi-image" />
+                        </button>
+                      )}
+                      {p.status === "approved" && (
+                        <button
+                          className="btn btn-sm btn-outline-secondary me-1"
+                          title={p.receiptNumber || "Receipt"}
+                          onClick={() => downloadFile(`/payments/${p._id}/receipt`, `receipt-${p._id}.pdf`).catch((e) => toast.error(getErrorMessage(e)))}
+                        >
+                          <i className="bi bi-file-earmark-text" />
                         </button>
                       )}
                       {p.status === "pending" && (

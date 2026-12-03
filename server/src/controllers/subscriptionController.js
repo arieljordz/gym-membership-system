@@ -3,9 +3,17 @@ import { ApiError } from "../utils/ApiError.js";
 import { sendSuccess, paginate } from "../utils/ApiResponse.js";
 import Subscription from "../models/Subscription.js";
 import MembershipPlan from "../models/MembershipPlan.js";
-import Promotion from "../models/Promotion.js";
 import QRPass from "../models/QRPass.js";
-import { findBestPromoForPlan, computePricing } from "../services/membershipService.js";
+import {
+  computePricing,
+  resolvePromo,
+  getMembershipStatus,
+  freezeSubscription,
+  resumeSubscription,
+} from "../services/membershipService.js";
+import { notify } from "../services/notificationService.js";
+import { recordAudit } from "../middleware/audit.js";
+import { parseQueryDate } from "../utils/dates.js";
 
 export const createSubscription = asyncHandler(async (req, res) => {
   const { planId, promoId, promoCode } = req.body;
@@ -18,22 +26,7 @@ export const createSubscription = asyncHandler(async (req, res) => {
     throw ApiError.conflict("You already have a pending subscription. Complete or cancel it first.");
   }
 
-  let promo = null;
-  if (promoId) promo = await Promotion.findById(promoId);
-  else if (promoCode) promo = await Promotion.findOne({ code: String(promoCode).toUpperCase() });
-  else promo = await findBestPromoForPlan(plan._id);
-
-  if (promo) {
-    const now = new Date();
-    const live = promo.status === "active" && promo.startDate <= now && promo.endDate >= now;
-    const applies =
-      !promo.appliesToPlans?.length ||
-      promo.appliesToPlans.map(String).includes(String(plan._id));
-    if (!live || !applies) {
-      if (promoId || promoCode) throw ApiError.badRequest("Selected promo is not valid for this plan");
-      promo = null;
-    }
-  }
+  const promo = await resolvePromo(plan, { promoId, promoCode });
 
   const { basePrice, discountAmount, finalPrice } = computePricing(plan, promo);
   const sub = await Subscription.create({
@@ -62,18 +55,56 @@ export const listMySubscriptions = asyncHandler(async (req, res) => {
   sendSuccess(res, { data: subs });
 });
 
+// Current membership (with its QR pass), any paid renewals queued after it,
+// and the last day the member is covered.
 export const getMyMembership = asyncHandler(async (req, res) => {
-  const sub = await Subscription.findOne({
-    member: req.user._id,
-    status: "active",
-    endDate: { $gte: new Date() },
-  })
-    .populate("plan")
-    .populate("promo")
-    .sort({ endDate: -1 });
+  const { current, upcoming, coverageEnd } = await getMembershipStatus(req.user._id);
+  const qrPass = current ? await QRPass.findOne({ subscription: current._id }) : null;
+  sendSuccess(res, { data: { subscription: current, qrPass, upcoming, coverageEnd } });
+});
 
-  const qrPass = sub ? await QRPass.findOne({ subscription: sub._id }) : null;
-  sendSuccess(res, { data: { subscription: sub, qrPass } });
+// ===== Admin: freeze / resume =====
+
+// PATCH /subscriptions/:id/freeze  { until?: date, reason?: string }
+export const freeze = asyncHandler(async (req, res) => {
+  const { until, reason } = req.body || {};
+  const sub = await freezeSubscription(req.params.id, {
+    until: until ? parseQueryDate(until, "until") : undefined,
+    reason,
+    by: req.user._id,
+  });
+  await sub.populate("member", "firstName lastName email");
+
+  await notify({
+    user: sub.member,
+    type: "subscription_frozen",
+    title: "Membership Frozen",
+    message: `Your membership is on hold${
+      sub.frozenUntil ? ` until ${sub.frozenUntil.toDateString()}` : ""
+    }. Your end date will be extended by the time it's frozen.`,
+    email: true,
+  });
+  await recordAudit({ action: "freeze_subscription", entity: "Subscription", entityId: sub._id, meta: { until, reason }, req });
+  sendSuccess(res, { message: "Membership frozen", data: sub });
+});
+
+// PATCH /subscriptions/:id/unfreeze
+export const unfreeze = asyncHandler(async (req, res) => {
+  const result = await resumeSubscription(req.params.id);
+  const sub = await result.subscription.populate("member", "firstName lastName email");
+
+  await notify({
+    user: sub.member,
+    type: "subscription_resumed",
+    title: "Membership Resumed",
+    message: `Your membership is active again and now ends on ${sub.endDate.toDateString()}.`,
+    email: true,
+  });
+  await recordAudit({ action: "unfreeze_subscription", entity: "Subscription", entityId: sub._id, meta: result, req });
+  sendSuccess(res, {
+    message: `Membership resumed; end date extended by ${result.shiftedDays} day(s)`,
+    data: { subscription: sub, shiftedDays: result.shiftedDays, shiftedRenewals: result.shiftedRenewals },
+  });
 });
 
 export const cancelSubscription = asyncHandler(async (req, res) => {

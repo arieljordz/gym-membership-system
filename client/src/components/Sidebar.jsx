@@ -19,9 +19,13 @@ const adminLinks = [
   { to: "/admin/attendance", icon: "bi-calendar-check", label: "Attendance" },
   { to: "/admin/reports", icon: "bi-graph-up", label: "Reports" },
   { to: "/scanner", icon: "bi-upc-scan", label: "QR Scanner" },
+  { to: "/front-desk", icon: "bi-shop", label: "Front Desk" },
 ];
 
-const staffLinks = [{ to: "/scanner", icon: "bi-upc-scan", label: "QR Scanner" }];
+const staffLinks = [
+  { to: "/scanner", icon: "bi-upc-scan", label: "QR Scanner" },
+  { to: "/front-desk", icon: "bi-shop", label: "Front Desk" },
+];
 
 export default function Sidebar({ open, onNavigate }) {
   const user = useSelector((s) => s.auth.user);

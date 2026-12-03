@@ -10,6 +10,8 @@ const notificationSchema = new mongoose.Schema(
         "payment_approved",
         "payment_rejected",
         "subscription_activated",
+        "subscription_frozen",
+        "subscription_resumed",
         "system",
       ],
       default: "system",

@@ -5,11 +5,43 @@ import { notify } from "./notificationService.js";
 import logger from "../utils/logger.js";
 import env from "../config/env.js";
 import { claimJob, releaseJob } from "../models/JobRun.js";
+import { resumeSubscription } from "./membershipService.js";
+import { escapeHtml } from "../utils/html.js";
 import { startOfDay, endOfDay, dateKey } from "../utils/dates.js";
 
 const DAY = 24 * 60 * 60 * 1000;
 // Local hour from which the day's expiry reminders may be sent.
 const REMINDER_HOUR = 8;
+
+// Resume frozen memberships whose freeze end date has arrived. The end date is
+// extended by the planned freeze length (frozenUntil - frozenAt), not by however
+// late this hourly job happens to run.
+export const resumeDueFreezes = async () => {
+  const due = await Subscription.find({ status: "frozen", frozenUntil: { $lte: new Date() } })
+    .select("_id frozenUntil member")
+    .populate("member", "firstName email");
+  let resumed = 0;
+  for (const sub of due) {
+    try {
+      const { subscription } = await resumeSubscription(sub._id, { at: sub.frozenUntil });
+      resumed++;
+      if (sub.member) {
+        await notify({
+          user: sub.member,
+          type: "subscription_resumed",
+          title: "Membership Resumed",
+          message: `Your membership is active again and now ends on ${subscription.endDate.toDateString()}.`,
+          email: true,
+        });
+      }
+    } catch (e) {
+      // Already resumed by someone else: nothing to do.
+      if (e?.statusCode !== 400 && e?.statusCode !== 409) throw e;
+    }
+  }
+  if (resumed) logger.info(`Auto-resumed ${resumed} frozen membership(s)`);
+  return resumed;
+};
 
 // Flip lapsed active memberships to "expired". Idempotent: safe to run anytime.
 export const expireLapsedSubscriptions = async () => {
@@ -38,17 +70,30 @@ export const sendExpiryReminders = async () => {
 
     for (const sub of subs) {
       if (!sub.member) continue;
+      // Already renewed (a paid membership starts when this one ends): no reminder.
+      const renewed = await Subscription.exists({
+        member: sub.member._id,
+        _id: { $ne: sub._id },
+        status: { $in: ["active", "frozen"] },
+        startDate: { $gte: sub.endDate },
+      });
+      if (renewed) continue;
+
       const key = `reminder:${sub._id}:${days}`;
       if (!(await claimJob(key))) continue;
+      const message = `Your membership expires in ${days} day(s) on ${new Date(sub.endDate).toDateString()}.`;
+      const renewUrl = `${env.clientUrl}/plans?plan=${sub.plan}`;
       try {
         await notify({
           user: sub.member,
           type: "membership_expiry",
           title: "Membership Expiring Soon",
-          message: `Your membership expires in ${days} day(s) on ${new Date(
-            sub.endDate
-          ).toDateString()}.`,
+          message,
           email: true,
+          emailHtml:
+            `<p>${escapeHtml(message)}</p>` +
+            `<p>Renew now and your new membership starts right when this one ends, so you don't lose any days.</p>` +
+            `<p><a href="${escapeHtml(renewUrl)}" style="display:inline-block;padding:10px 18px;background:#ffc107;color:#000;text-decoration:none;border-radius:6px;font-weight:bold">Renew my membership</a></p>`,
           meta: { subscriptionId: String(sub._id), days },
         });
         sent++;
@@ -105,6 +150,7 @@ export const runScheduledJobs = async (now = new Date()) => {
     }
   };
 
+  await run("Resume frozen memberships", resumeDueFreezes);
   await run("Expire lapsed subscriptions", expireLapsedSubscriptions);
   await run("Close stale check-ins", closeStaleCheckins);
 

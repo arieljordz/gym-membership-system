@@ -9,6 +9,7 @@ import attendanceRoutes from "./attendanceRoutes.js";
 import dashboardRoutes from "./dashboardRoutes.js";
 import reportRoutes from "./reportRoutes.js";
 import notificationRoutes from "./notificationRoutes.js";
+import frontDeskRoutes from "./frontDeskRoutes.js";
 
 const router = Router();
 
@@ -26,5 +27,6 @@ router.use("/attendance", attendanceRoutes);
 router.use("/dashboard", dashboardRoutes);
 router.use("/reports", reportRoutes);
 router.use("/notifications", notificationRoutes);
+router.use("/front-desk", frontDeskRoutes);
 
 export default router;

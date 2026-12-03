@@ -92,6 +92,15 @@ export const scan = asyncHandler(async (req, res) => {
 
   const sub = await Subscription.findById(pass.subscription);
 
+  if (sub?.status === "frozen") {
+    return deny({
+      result: "denied_inactive",
+      message: `Membership is frozen${sub.frozenUntil ? ` until ${sub.frozenUntil.toDateString()}` : ""}. Access denied.`,
+      member,
+      subscription: sub,
+    });
+  }
+
   if (!sub || sub.status !== "active") {
     return deny({
       result: "denied_inactive",

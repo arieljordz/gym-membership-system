@@ -22,6 +22,10 @@ const paymentSchema = new mongoose.Schema(
     reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
     reviewedAt: { type: Date },
     rejectionReason: { type: String, trim: true },
+    // "online": member uploaded proof; "walk_in": recorded by staff at the front desk.
+    source: { type: String, enum: ["online", "walk_in"], default: "online" },
+    // Official receipt number, assigned when the payment is approved.
+    receiptNumber: { type: String, unique: true, sparse: true },
   },
   { timestamps: true, versionKey: false }
 );

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import api from "../../api/axios.js";
+import { toast } from "react-toastify";
+import api, { getErrorMessage } from "../../api/axios.js";
 import Loader from "../../components/Loader.jsx";
 import Pagination from "../../components/Pagination.jsx";
 import { peso, formatDate, titleCase } from "../../utils/format.js";
@@ -25,6 +26,42 @@ export default function Subscriptions() {
     }
   };
 
+  const freeze = async (s) => {
+    const until = window.prompt(
+      `Freeze ${s.member?.firstName || "this member"}'s membership until (YYYY-MM-DD)? Leave blank to freeze until you resume it.`,
+      ""
+    );
+    if (until === null) return;
+    const reason = window.prompt("Reason (optional)", "") ?? "";
+    try {
+      await api.patch(`/subscriptions/${s._id}/freeze`, {
+        until: until.trim() || undefined,
+        reason: reason.trim() || undefined,
+      });
+      toast.success("Membership frozen");
+      load();
+    } catch (e) {
+      toast.error(getErrorMessage(e));
+    }
+  };
+
+  const unfreeze = async (s) => {
+    if (!window.confirm(`Resume ${s.member?.firstName || "this member"}'s membership now?`)) return;
+    try {
+      const { data } = await api.patch(`/subscriptions/${s._id}/unfreeze`);
+      toast.success(data.message);
+      load();
+    } catch (e) {
+      toast.error(getErrorMessage(e));
+    }
+  };
+
+  // Only the membership currently in effect can be frozen (not a queued renewal).
+  const canFreeze = (s) => {
+    const now = Date.now();
+    return s.status === "active" && new Date(s.startDate).getTime() <= now && new Date(s.endDate).getTime() > now;
+  };
+
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -35,7 +72,7 @@ export default function Subscriptions() {
       <div className="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
         <h4 className="fw-bold mb-0">Subscriptions</h4>
         <div className="btn-group">
-          {["", "pending", "active", "expired", "cancelled"].map((s) => (
+          {["", "pending", "active", "frozen", "expired", "cancelled"].map((s) => (
             <button key={s || "all"} className={`btn btn-sm ${status === s ? "btn-warning" : "btn-outline-secondary"}`} onClick={() => { setPage(1); setStatus(s); }}>
               {s ? titleCase(s) : "All"}
             </button>
@@ -57,6 +94,7 @@ export default function Subscriptions() {
                   <th>Start</th>
                   <th>End</th>
                   <th>Status</th>
+                  <th className="text-end">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -72,12 +110,30 @@ export default function Subscriptions() {
                     <td className="small">{s.endDate ? formatDate(s.endDate) : "-"}</td>
                     <td>
                       <span className={`badge bg-${STATUS_BADGE[s.status] || "secondary"}`}>{s.status}</span>
+                      {s.status === "frozen" && (
+                        <div className="small text-muted">
+                          {s.frozenUntil ? `until ${formatDate(s.frozenUntil)}` : "until resumed"}
+                          {s.freezeReason ? ` · ${s.freezeReason}` : ""}
+                        </div>
+                      )}
+                    </td>
+                    <td className="text-end text-nowrap">
+                      {canFreeze(s) && (
+                        <button className="btn btn-sm btn-outline-info" onClick={() => freeze(s)}>
+                          <i className="bi bi-snow me-1" /> Freeze
+                        </button>
+                      )}
+                      {s.status === "frozen" && (
+                        <button className="btn btn-sm btn-info" onClick={() => unfreeze(s)}>
+                          <i className="bi bi-play-fill me-1" /> Resume
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))}
                 {subs.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="text-center text-muted py-4">
+                    <td colSpan={7} className="text-center text-muted py-4">
                       No subscriptions found.
                     </td>
                   </tr>
