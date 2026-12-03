@@ -106,7 +106,7 @@ export default function FrontDesk() {
   const selectedPlan = plans.find((p) => p._id === sale.planId);
 
   if (done) {
-    const { subscription, payment, qrPass } = done;
+    const { subscription, payment } = done;
     return (
       <div>
         <h4 className="fw-bold mb-3">Front Desk</h4>
@@ -123,7 +123,11 @@ export default function FrontDesk() {
               <strong>{subscription.plan?.name}</strong>: {formatDate(subscription.startDate)} to{" "}
               {formatDate(subscription.endDate)}
             </p>
-            {qrPass?.qrImage && <img src={qrPass.qrImage} alt="Membership QR" width={200} className="mb-3" />}
+            <p className="small text-muted mb-3">
+              <i className="bi bi-qr-code me-1" />
+              The member's live QR pass is in their app. If they don't have a phone with them, check them in by name on
+              the Scanner page.
+            </p>
             <div className="d-flex justify-content-center gap-2">
               <button
                 className="btn btn-outline-secondary"

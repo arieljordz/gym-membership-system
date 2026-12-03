@@ -18,6 +18,7 @@ const adminLinks = [
   { to: "/admin/payments", icon: "bi-cash-coin", label: "Payments" },
   { to: "/admin/attendance", icon: "bi-calendar-check", label: "Attendance" },
   { to: "/admin/reports", icon: "bi-graph-up", label: "Reports" },
+  { to: "/admin/insights", icon: "bi-lightbulb", label: "Insights" },
   { to: "/scanner", icon: "bi-upc-scan", label: "QR Scanner" },
   { to: "/front-desk", icon: "bi-shop", label: "Front Desk" },
 ];

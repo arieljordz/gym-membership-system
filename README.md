@@ -14,7 +14,10 @@ notifications, dashboards, and exportable reports (PDF/Excel).
 - Register / login with JWT (access + refresh tokens), email verification & password reset
 - Browse membership plans (Daily / Weekly / Monthly) with auto-applied promotions
 - Subscribe and submit a manual payment with proof-of-payment upload
-- Receive a secure, HMAC-signed **QR membership pass** once payment is approved
+- **Live QR pass** that changes every 30 seconds once payment is approved, so screenshots and shared
+  photos stop working; it keeps working offline
+- **Installable app** (add to home screen); opens and shows the live QR pass without signal
+- **How busy is the gym?** — people in now and typical check-ins per hour
 - View current membership, attendance history, and payment history
 - Personal dashboard with membership status and days remaining
 - **Early renewal**: a plan bought while still covered starts when the current one ends (no lost days);
@@ -33,7 +36,11 @@ notifications, dashboards, and exportable reports (PDF/Excel).
 - **Front Desk** (staff/admin) — find or register a member, take an in-person payment, activate instantly,
   print the receipt
 - **Receipts** — official receipt numbers (`OR-<year>-000001`) assigned on approval
-- **QR Scanner** (staff/admin) — camera scan or manual paste, validates pass & logs entry
+- **QR Scanner** (staff/admin) — camera scan or manual paste of the live code; **check in by name** for
+  members who forgot their phone (logged as manual); **who's in the gym now**
+- **Insights** (admin) — members at risk (active but no visit in 14+ days), renewal rate, monthly
+  run-rate, revenue vs the previous 30 days, memberships expiring unrenewed, promo performance
+- **Occupancy & peak hours** card on the admin dashboard
 - **Attendance** — filter, view, export (Excel/PDF)
 - **Reports** — membership / revenue / attendance, export as PDF or Excel
 - Automated **expiry reminders** (7 / 3 / 1 days, skipped once renewed) + auto-expire and auto-resume of
@@ -138,6 +145,7 @@ Open **http://localhost:5173**.
 | `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET` | JWT signing secrets (must differ) | **required in prod**, ≥ 32 chars |
 | `JWT_ACCESS_EXPIRES` / `JWT_REFRESH_EXPIRES` | Token lifetimes | `15m` / `7d` |
 | `QR_SECRET` | HMAC secret for signing QR passes | **required in prod**, ≥ 32 chars |
+| `QR_STATIC_ALLOWED` | Also accept the old fixed (printed / screenshot) QR codes | `false` |
 | `APP_TIMEZONE` | Gym's IANA time zone: day boundaries, reports, dashboard, reminder schedule | `Asia/Manila` |
 | `GYM_NAME` / `GYM_ADDRESS` / `GYM_CONTACT` | Shown on receipts and emails | `FitZone Gym` / — / — |
 | `SMTP_*` / `EMAIL_FROM` | Email delivery (optional; logs to console if unset) | — |
@@ -152,12 +160,24 @@ still a development default, and `npm run seed` refuses to run (it wipes all dat
 
 ## 🧾 QR Membership Pass & Scanning
 
-- On payment approval, the server issues a QR pass whose payload
-  `{ code, memberId, subscriptionId, expirationDate }` is **HMAC-signed** with `QR_SECRET`.
+- On payment approval, the server issues a QR pass with a random per-pass secret (only ever sent to
+  the member who owns it).
+- The member app shows a **live code** `G2:<code>:<window>:<otp>`: `window` is the current 30-second
+  slot and `otp` an HMAC-SHA256 of `code:window` with the pass secret. It is computed on the phone, so
+  it works offline; the server accepts up to 2 slots of clock drift either way. A screenshot stops
+  working after about a minute.
 - The **Scanner** page (staff/admin) reads the QR via camera (or manual paste) and
-  `POST /api/attendance/scan`. The server verifies the signature and membership status,
-  then records an attendance log with a result:
-  `granted`, `denied_expired`, `denied_inactive`, or `not_found`.
+  `POST /api/attendance/scan`. The server checks the code and membership status, then records an
+  attendance log with a result: `granted`, `denied_expired`, `denied_inactive`, or `not_found`.
+- No phone? Staff search the member by name and `POST /api/attendance/check-in { memberId }`; the
+  log is marked `method: "manual"`.
+- Old fixed (signed JSON) codes are refused unless `QR_STATIC_ALLOWED=true` (for gyms that print cards).
+
+### Offline app (PWA)
+
+The client ships a web app manifest and a service worker (`client/public/sw.js`, production builds
+only). It caches the app shell and the member's last membership, profile and attendance responses,
+so the live QR opens without signal. The cached data is cleared on logout or when the session expires.
 
 ---
 

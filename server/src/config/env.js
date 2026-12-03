@@ -29,6 +29,9 @@ const env = {
     refreshExpires: process.env.JWT_REFRESH_EXPIRES || "7d",
   },
   qrSecret: process.env.QR_SECRET || "dev_qr_secret_change_me",
+  // Accept the old fixed (non-rotating) QR codes too, e.g. for printed cards.
+  // Off by default: fixed codes can be screenshotted and shared.
+  qrStaticAllowed: /^(1|true|yes)$/i.test(process.env.QR_STATIC_ALLOWED || ""),
   smtp: {
     host: process.env.SMTP_HOST || "",
     port: parseInt(process.env.SMTP_PORT || "587", 10),

@@ -44,7 +44,7 @@ test("members can't scan", async () => {
 
 test("check-in, duplicate within cooldown, then check-out", async () => {
   const { qrPass } = await t.activeMembership(M, A, plan);
-  const qr = JSON.stringify(qrPass.payload);
+  const qr = await t.liveQr(qrPass);
 
   let r = await scan(qr);
   assert.equal(r.body.data.action, "checkin");
@@ -66,7 +66,7 @@ test("check-in, duplicate within cooldown, then check-out", async () => {
 test("revoked pass, disabled member, expired and cancelled memberships are denied and logged", async () => {
   const pass = await t.models.QRPass.findOne({ member: member._id });
   const sub = await t.models.Subscription.findById(pass.subscription);
-  const qr = JSON.stringify(pass.payload);
+  const qr = await t.liveQr(pass);
   const expectDenied = async (result) => {
     const before = await t.models.AttendanceLog.countDocuments();
     const r = await scan(qr);

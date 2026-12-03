@@ -16,6 +16,15 @@ router.post(
   validate,
   attendance.scan
 );
+router.post(
+  "/check-in",
+  authorize("admin", "staff"),
+  [body("memberId").isMongoId().withMessage("memberId is required")],
+  validate,
+  attendance.manualCheckIn
+);
+router.get("/occupancy", authorize("admin", "staff"), attendance.occupancy);
+router.get("/busyness", attendance.busyness);
 router.get("/", authorize("admin", "staff"), attendance.listAttendance);
 router.get("/export", authorize("admin", "staff"), attendance.exportAttendance);
 

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import api from "../../api/axios.js";
 import Loader from "../../components/Loader.jsx";
 import StatCard from "../../components/StatCard.jsx";
+import BusynessCard from "../../components/BusynessCard.jsx";
 import { peso } from "../../utils/format.js";
 import {
   Chart as ChartJS,
@@ -117,13 +118,16 @@ export default function AdminDashboard() {
             </div>
           </div>
         </div>
-        <div className="col-12">
-          <div className="card border-0 shadow-sm">
+        <div className="col-lg-7">
+          <div className="card border-0 shadow-sm h-100">
             <div className="card-header bg-transparent fw-semibold">Attendance (Last 7 Days)</div>
             <div className="card-body">
-              <Bar data={attendanceTrend} options={{ responsive: true, plugins: { legend: { display: false } } }} height={80} />
+              <Bar data={attendanceTrend} options={{ responsive: true, plugins: { legend: { display: false } } }} />
             </div>
           </div>
+        </div>
+        <div className="col-lg-5">
+          <BusynessCard title="Occupancy & peak hours" />
         </div>
       </div>
     </div>

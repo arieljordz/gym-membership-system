@@ -9,6 +9,10 @@ const qrPassSchema = new mongoose.Schema(
     qrImage: { type: String, required: true }, // PNG data URL
     expirationDate: { type: Date, required: true },
     active: { type: Boolean, default: true },
+    // Per-pass key the member's app uses to compute the rotating QR code
+    // (HMAC of the pass code and the current 30-second window). Only ever
+    // sent to the pass owner.
+    secret: { type: String, select: false },
   },
   { timestamps: true, versionKey: false }
 );

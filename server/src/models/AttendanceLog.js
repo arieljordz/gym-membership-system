@@ -12,6 +12,8 @@ const attendanceLogSchema = new mongoose.Schema(
       enum: ["granted", "denied_expired", "denied_inactive", "not_found"],
       required: true,
     },
+    // How the entry was recorded: QR scan, or staff checking the member in by name.
+    method: { type: String, enum: ["qr", "manual"], default: "qr" },
     scannedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
     notes: { type: String, trim: true },
   },

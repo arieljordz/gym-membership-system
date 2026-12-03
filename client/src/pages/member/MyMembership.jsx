@@ -72,7 +72,7 @@ export default function MyMembership() {
       )}
       <div className="row g-4">
         <div className="col-md-6 col-lg-5">
-          <QRCard qrPass={data.qrPass} subscription={sub} user={user} />
+          <QRCard qrPass={data.qrPass} subscription={sub} user={user} serverTime={data.serverTime} />
         </div>
         <div className="col-md-6 col-lg-7">
           <div className="card border-0 shadow-sm">

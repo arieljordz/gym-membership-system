@@ -43,6 +43,13 @@ export const logoutUser = createAsyncThunk("auth/logout", async () => {
   }
   localStorage.removeItem("accessToken");
   localStorage.removeItem("refreshToken");
+  // Drop the offline copies of this member's data (QR pass secret included)
+  // so the next person on this device can't see them.
+  try {
+    if ("caches" in window) await caches.delete("fitzone-api");
+  } catch {
+    /* ignore */
+  }
 });
 
 const authSlice = createSlice({

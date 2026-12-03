@@ -53,9 +53,25 @@ export const generateQrPassForSubscription = async (subscription, member) => {
       qrImage,
       expirationDate: subscription.endDate,
       active: true,
+      secret: randomToken(32),
     },
     { upsert: true, new: true, setDefaultsOnInsert: true }
   );
+};
+
+// Returns the pass's rotating-QR secret, creating one for passes issued before
+// rotating codes existed.
+export const ensurePassSecret = async (passId) => {
+  const pass = await QRPass.findById(passId).select("+secret");
+  if (!pass) return null;
+  if (pass.secret) return pass.secret;
+  const secret = randomToken(32);
+  const updated = await QRPass.findOneAndUpdate(
+    { _id: passId, secret: { $exists: false } },
+    { $set: { secret } },
+    { new: true }
+  ).select("+secret");
+  return updated ? updated.secret : (await QRPass.findById(passId).select("+secret")).secret;
 };
 
 // Sets the active window based on the plan duration and flips status to active.

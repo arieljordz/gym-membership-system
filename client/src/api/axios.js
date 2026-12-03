@@ -38,6 +38,7 @@ api.interceptors.response.use(
         refreshing = null;
         localStorage.removeItem("accessToken");
         localStorage.removeItem("refreshToken");
+        if ("caches" in window) caches.delete("fitzone-api").catch(() => {});
         if (!window.location.pathname.includes("/login")) window.location.href = "/login";
       }
     }
