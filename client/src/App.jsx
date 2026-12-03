@@ -31,6 +31,7 @@ import AdminAttendance from "./pages/admin/AdminAttendance.jsx";
 import Reports from "./pages/admin/Reports.jsx";
 
 import Scanner from "./pages/staff/Scanner.jsx";
+import FrontDesk from "./pages/staff/FrontDesk.jsx";
 import NotFound from "./pages/NotFound.jsx";
 
 export default function App() {
@@ -63,6 +64,7 @@ export default function App() {
 
           <Route element={<RoleRoute roles={["admin", "staff"]} />}>
             <Route path="/scanner" element={<Scanner />} />
+            <Route path="/front-desk" element={<FrontDesk />} />
           </Route>
 
           <Route element={<RoleRoute roles={["admin"]} />}>

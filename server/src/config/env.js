@@ -45,6 +45,12 @@ const env = {
     email: process.env.ADMIN_EMAIL || "arieljordz@gmail.com",
     password: process.env.ADMIN_PASSWORD || "Admin@12345",
   },
+  // Shown on receipts and emails.
+  gym: {
+    name: process.env.GYM_NAME || "FitZone Gym",
+    address: process.env.GYM_ADDRESS || "",
+    contact: process.env.GYM_CONTACT || "",
+  },
 };
 
 // In production, refuse to start with missing or development-default secrets:

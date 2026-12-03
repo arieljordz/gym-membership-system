@@ -5,11 +5,12 @@ import api from "../../api/axios.js";
 import Loader from "../../components/Loader.jsx";
 import QRCard from "../../components/QRCard.jsx";
 import { peso, formatDate } from "../../utils/format.js";
+import { STATUS_BADGE } from "../../utils/constants.js";
 
 export default function MyMembership() {
   const user = useSelector((s) => s.auth.user);
   const [loading, setLoading] = useState(true);
-  const [data, setData] = useState({ subscription: null, qrPass: null });
+  const [data, setData] = useState({ subscription: null, qrPass: null, upcoming: [], coverageEnd: null });
 
   useEffect(() => {
     (async () => {
@@ -40,9 +41,35 @@ export default function MyMembership() {
     );
   }
 
+  const upcoming = data.upcoming || [];
+  const frozen = sub.status === "frozen";
+
   return (
     <div>
-      <h4 className="fw-bold mb-3">My QR Membership Pass</h4>
+      <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <h4 className="fw-bold mb-0">My QR Membership Pass</h4>
+        <Link to={`/plans?plan=${sub.plan?._id || ""}`} className="btn btn-warning btn-sm">
+          <i className="bi bi-arrow-repeat me-1" /> Renew
+        </Link>
+      </div>
+
+      {frozen && (
+        <div className="alert alert-info">
+          <i className="bi bi-snow me-2" />
+          Your membership is <strong>frozen</strong>
+          {sub.frozenUntil ? <> until <strong>{formatDate(sub.frozenUntil)}</strong></> : null}. Gym entry is paused,
+          and your end date will be pushed back by the time it's frozen.
+        </div>
+      )}
+
+      {upcoming.length > 0 && (
+        <div className="alert alert-success">
+          <i className="bi bi-calendar-check me-2" />
+          Renewal confirmed: <strong>{upcoming[0].plan?.name}</strong> starts on{" "}
+          <strong>{formatDate(upcoming[0].startDate)}</strong>. You're covered until{" "}
+          <strong>{formatDate(data.coverageEnd)}</strong>.
+        </div>
+      )}
       <div className="row g-4">
         <div className="col-md-6 col-lg-5">
           <QRCard qrPass={data.qrPass} subscription={sub} user={user} />
@@ -69,7 +96,7 @@ export default function MyMembership() {
               </li>
               <li className="list-group-item d-flex justify-content-between">
                 <span className="text-muted">Status</span>
-                <span className="badge bg-success text-uppercase">{sub.status}</span>
+                <span className={`badge text-uppercase bg-${STATUS_BADGE[sub.status] || "secondary"}`}>{sub.status}</span>
               </li>
             </ul>
           </div>

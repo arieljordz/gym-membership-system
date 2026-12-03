@@ -3,6 +3,7 @@ export const STATUS_BADGE = {
   active: "success",
   expired: "secondary",
   cancelled: "dark",
+  frozen: "info",
   approved: "success",
   rejected: "danger",
   inactive: "secondary",

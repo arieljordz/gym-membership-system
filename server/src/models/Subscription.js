@@ -12,10 +12,25 @@ const subscriptionSchema = new mongoose.Schema(
     endDate: { type: Date },
     status: {
       type: String,
-      enum: ["pending", "active", "expired", "cancelled"],
+      enum: ["pending", "active", "frozen", "expired", "cancelled"],
       default: "pending",
       index: true,
     },
+    // While frozen: when the freeze started, optional auto-resume date, reason.
+    // endDate is pushed back by the frozen time when the membership resumes.
+    frozenAt: { type: Date },
+    frozenUntil: { type: Date },
+    freezeReason: { type: String, trim: true },
+    frozenBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+    freezes: [
+      {
+        start: { type: Date, required: true },
+        end: { type: Date, required: true },
+        reason: { type: String, trim: true },
+        frozenBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+        _id: false,
+      },
+    ],
   },
   { timestamps: true, versionKey: false }
 );
@@ -30,6 +45,8 @@ subscriptionSchema.set("toJSON", { virtuals: true });
 subscriptionSchema.index({ member: 1, status: 1, endDate: -1 });
 // Scheduler: expiring and lapsed active subscriptions.
 subscriptionSchema.index({ status: 1, endDate: 1 });
+// Scheduler: frozen memberships due to resume.
+subscriptionSchema.index({ status: 1, frozenUntil: 1 });
 
 export const Subscription =mongoose.model("Subscription", subscriptionSchema);
 export default Subscription;

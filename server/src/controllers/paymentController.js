@@ -9,8 +9,10 @@ import Subscription from "../models/Subscription.js";
 import cloudinary, { cloudinaryEnabled } from "../config/cloudinary.js";
 import {
   activateSubscription,
-  generateQrPassForSubscription,
+  completePurchase,
+  assignReceiptNumber,
 } from "../services/membershipService.js";
+import { sendReceiptPdf } from "../utils/receipt.js";
 import { notify } from "../services/notificationService.js";
 import { recordAudit } from "../middleware/audit.js";
 
@@ -122,6 +124,24 @@ export const getPaymentProof = asyncHandler(async (req, res) => {
   res.sendFile(filePath);
 });
 
+// GET /payments/:id/receipt — PDF receipt for an approved payment.
+// Available to the paying member, admins and front-desk staff.
+export const getReceipt = asyncHandler(async (req, res) => {
+  const found = await Payment.findById(req.params.id).select("member status");
+  if (!found) throw ApiError.notFound("Payment not found");
+  const isOwner = String(found.member) === String(req.user._id);
+  if (!isOwner && !["admin", "staff"].includes(req.user.role)) throw ApiError.forbidden();
+  if (found.status !== "approved") throw ApiError.badRequest("Receipts are available for approved payments only");
+
+  // Payments approved before receipts existed get their number on first request.
+  await assignReceiptNumber(found._id);
+  const payment = await Payment.findById(found._id)
+    .populate("member", "firstName lastName email")
+    .populate("reviewedBy", "firstName lastName")
+    .populate({ path: "subscription", populate: [{ path: "plan", select: "name" }, { path: "promo", select: "promoName" }] });
+  sendReceiptPdf(res, payment);
+});
+
 export const approvePayment = asyncHandler(async (req, res) => {
   const existing = await Payment.findById(req.params.id);
   if (!existing) throw ApiError.notFound("Payment not found");
@@ -157,22 +177,8 @@ export const approvePayment = asyncHandler(async (req, res) => {
     );
     throw ApiError.conflict("Subscription is no longer awaiting payment");
   }
-  const qrPass = await generateQrPassForSubscription(sub, payment.member);
-
-  await notify({
-    user: payment.member,
-    type: "payment_approved",
-    title: "Payment Approved",
-    message: `Your payment of PHP ${payment.amount} has been approved.`,
-    email: true,
-  });
-  await notify({
-    user: payment.member,
-    type: "subscription_activated",
-    title: "Membership Activated",
-    message: `Your membership is now active until ${new Date(sub.endDate).toDateString()}.`,
-    email: true,
-  });
+  const { qrPass, receiptNumber } = await completePurchase({ payment, subscription: sub, member: payment.member });
+  payment.receiptNumber = receiptNumber;
   await recordAudit({ action: "approve_payment", entity: "Payment", entityId: payment._id, req });
 
   sendSuccess(res, {

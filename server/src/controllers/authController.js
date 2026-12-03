@@ -167,6 +167,9 @@ export const resetPassword = asyncHandler(async (req, res) => {
   user.password = password;
   user.passwordResetToken = undefined;
   user.passwordResetExpires = undefined;
+  // The link was delivered to this address, so the email is proven to be theirs
+  // (this is also how front-desk-registered members verify).
+  user.isEmailVerified = true;
   await user.save();
   // Whoever had the old password may still hold a session: sign out everywhere.
   await revokeAllSessions(user._id);

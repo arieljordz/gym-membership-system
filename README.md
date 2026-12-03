@@ -17,6 +17,9 @@ notifications, dashboards, and exportable reports (PDF/Excel).
 - Receive a secure, HMAC-signed **QR membership pass** once payment is approved
 - View current membership, attendance history, and payment history
 - Personal dashboard with membership status and days remaining
+- **Early renewal**: a plan bought while still covered starts when the current one ends (no lost days);
+  "Renew" buttons and renew links in expiry emails; resume an unpaid subscription
+- Download a numbered **PDF receipt** for every approved payment
 - Profile management & password change
 
 ### 🛠️ Admin / Staff
@@ -25,11 +28,16 @@ notifications, dashboards, and exportable reports (PDF/Excel).
 - **Promotions** — discount %, validity window, activate/deactivate
 - **Payments** — review proof, approve (auto-activates membership + issues QR) or reject
 - **Members** — manage users, roles, enable/disable, delete
-- **Subscriptions** — view & filter all subscriptions
+- **Subscriptions** — view & filter all subscriptions; **freeze / resume** a membership (optionally until a
+  date, max 90 days); the end date and any queued renewal move back by the frozen time
+- **Front Desk** (staff/admin) — find or register a member, take an in-person payment, activate instantly,
+  print the receipt
+- **Receipts** — official receipt numbers (`OR-<year>-000001`) assigned on approval
 - **QR Scanner** (staff/admin) — camera scan or manual paste, validates pass & logs entry
 - **Attendance** — filter, view, export (Excel/PDF)
 - **Reports** — membership / revenue / attendance, export as PDF or Excel
-- Automated **expiry reminders** (7 / 3 / 1 days) + auto-expire via daily cron
+- Automated **expiry reminders** (7 / 3 / 1 days, skipped once renewed) + auto-expire and auto-resume of
+  frozen memberships via an hourly scheduler
 
 ---
 
@@ -131,6 +139,7 @@ Open **http://localhost:5173**.
 | `JWT_ACCESS_EXPIRES` / `JWT_REFRESH_EXPIRES` | Token lifetimes | `15m` / `7d` |
 | `QR_SECRET` | HMAC secret for signing QR passes | **required in prod**, ≥ 32 chars |
 | `APP_TIMEZONE` | Gym's IANA time zone: day boundaries, reports, dashboard, reminder schedule | `Asia/Manila` |
+| `GYM_NAME` / `GYM_ADDRESS` / `GYM_CONTACT` | Shown on receipts and emails | `FitZone Gym` / — / — |
 | `SMTP_*` / `EMAIL_FROM` | Email delivery (optional; logs to console if unset) | — |
 | `CLOUDINARY_*` | Image uploads (optional; falls back to local `/uploads`) | — |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Seed admin credentials | see table above |

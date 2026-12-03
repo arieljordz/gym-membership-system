@@ -30,6 +30,8 @@ export default function MemberDashboard() {
 
   if (loading) return <Loader />;
   const sub = membership.subscription;
+  const coverageEnd = membership.coverageEnd || sub?.endDate;
+  const frozen = sub?.status === "frozen";
   const visits = attendance.filter((a) => a.scanResult === "granted").length;
 
   return (
@@ -37,15 +39,33 @@ export default function MemberDashboard() {
       <h4 className="fw-bold mb-1">Hi, {user?.firstName} ! </h4>
       <p className="text-muted">Here is your membership overview.</p>
 
+      {sub && !frozen && daysLeft(coverageEnd) <= 7 && (
+        <div className="alert alert-warning d-flex flex-wrap gap-2 align-items-center justify-content-between">
+          <span>
+            <i className="bi bi-alarm me-2" />
+            Your membership ends in <strong>{daysLeft(coverageEnd)} day(s)</strong>. Renew now and the new plan starts
+            right when this one ends.
+          </span>
+          <Link to={`/plans?plan=${sub.plan?._id || ""}`} className="btn btn-sm btn-warning">
+            Renew now
+          </Link>
+        </div>
+      )}
+
       <div className="row g-3 mb-4">
         <div className="col-sm-6 col-xl-3">
-          <StatCard icon="bi-patch-check" label="Status" value={sub ? "Active" : "None"} color={sub ? "success" : "secondary"} />
+          <StatCard
+            icon={frozen ? "bi-snow" : "bi-patch-check"}
+            label="Status"
+            value={sub ? (frozen ? "Frozen" : "Active") : "None"}
+            color={sub ? (frozen ? "info" : "success") : "secondary"}
+          />
         </div>
         <div className="col-sm-6 col-xl-3">
-          <StatCard icon="bi-hourglass-split" label="Days Left" value={sub ? daysLeft(sub.endDate) : 0} color="warning" />
+          <StatCard icon="bi-hourglass-split" label="Days Left" value={sub ? daysLeft(coverageEnd) : 0} color="warning" />
         </div>
         <div className="col-sm-6 col-xl-3">
-          <StatCard icon="bi-calendar-event" label="Expires" value={sub ? formatDate(sub.endDate) : "-"} color="info" />
+          <StatCard icon="bi-calendar-event" label="Covered Until" value={sub ? formatDate(coverageEnd) : "-"} color="info" />
         </div>
         <div className="col-sm-6 col-xl-3">
           <StatCard icon="bi-door-open" label="Total Visits" value={visits} color="primary" />

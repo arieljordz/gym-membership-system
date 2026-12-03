@@ -19,5 +19,7 @@ router.get("/membership", subs.getMyMembership);
 router.get("/", authorize("admin"), subs.listSubscriptions);
 router.get("/:id", subs.getSubscription);
 router.patch("/:id/cancel", subs.cancelSubscription);
+router.patch("/:id/freeze", authorize("admin"), subs.freeze);
+router.patch("/:id/unfreeze", authorize("admin"), subs.unfreeze);
 
 export default router;
