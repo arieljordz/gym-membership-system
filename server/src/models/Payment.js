@@ -26,5 +26,12 @@ const paymentSchema = new mongoose.Schema(
   { timestamps: true, versionKey: false }
 );
 
-export const Payment = mongoose.model("Payment", paymentSchema);
+// "Is there already a pending payment for this subscription?"
+paymentSchema.index({ subscription: 1, status: 1 });
+// Revenue dashboard and reports.
+paymentSchema.index({ status: 1, reviewedAt: -1 });
+// Admin payments list filtered by status, newest first.
+paymentSchema.index({ status: 1, createdAt: -1 });
+
+export const Payment =mongoose.model("Payment", paymentSchema);
 export default Payment;

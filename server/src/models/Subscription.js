@@ -26,5 +26,10 @@ subscriptionSchema.virtual("isCurrent").get(function () {
 
 subscriptionSchema.set("toJSON", { virtuals: true });
 
-export const Subscription = mongoose.model("Subscription", subscriptionSchema);
+// A member's current membership / renewal lookups.
+subscriptionSchema.index({ member: 1, status: 1, endDate: -1 });
+// Scheduler: expiring and lapsed active subscriptions.
+subscriptionSchema.index({ status: 1, endDate: 1 });
+
+export const Subscription =mongoose.model("Subscription", subscriptionSchema);
 export default Subscription;

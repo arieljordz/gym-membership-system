@@ -18,5 +18,12 @@ const attendanceLogSchema = new mongoose.Schema(
   { timestamps: true, versionKey: false }
 );
 
-export const AttendanceLog = mongoose.model("AttendanceLog", attendanceLogSchema);
+// Scan endpoint: a member's latest granted log (open check-in / cooldown lookups).
+attendanceLogSchema.index({ member: 1, scanResult: 1, timeIn: -1 });
+// Admin list/export, sorted newest first.
+attendanceLogSchema.index({ createdAt: -1 });
+// Dashboard counts and reports by day.
+attendanceLogSchema.index({ scanResult: 1, date: -1 });
+
+export const AttendanceLog =mongoose.model("AttendanceLog", attendanceLogSchema);
 export default AttendanceLog;
