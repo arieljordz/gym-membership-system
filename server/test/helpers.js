@@ -92,6 +92,14 @@ export const setupTestApp = async () => {
     return { sub: r.body.data.subscription, payment: r.body.data.payment, qrPass: r.body.data.qrPass };
   };
 
+  // The live QR string the member app shows right now (or `windowOffset` windows away).
+  const liveQr = async (passLike, windowOffset = 0) => {
+    const { currentQrWindow, rotatingOtp } = await import("../src/utils/qrcode.js");
+    const pass = await models.QRPass.findOne(passLike.code ? { code: passLike.code } : { _id: passLike._id }).select("+secret");
+    const w = currentQrWindow() + windowOffset;
+    return `G2:${pass.code}:${w}:${rotatingOtp(pass.secret, pass.code, w)}`;
+  };
+
   const close = async () => {
     for (const p of uploads) {
       if (p && !/^https?:/.test(p)) fs.rmSync(path.join(uploadDir, path.basename(p)), { force: true });
@@ -102,5 +110,5 @@ export const setupTestApp = async () => {
     await new Promise((resolve) => server.close(resolve));
   };
 
-  return { root, call, login, makeUser, makePlan, proofForm, activeMembership, models, close };
+  return { root, call, login, makeUser, makePlan, proofForm, activeMembership, liveQr, models, close };
 };

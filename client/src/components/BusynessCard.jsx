@@ -1,0 +1,77 @@
+import { useEffect, useState } from "react";
+import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, Tooltip } from "chart.js";
+import { Bar } from "react-chartjs-2";
+import api from "../api/axios.js";
+
+ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip);
+
+const LEVEL = {
+  quiet: { label: "Quiet", color: "success" },
+  moderate: { label: "Moderate", color: "warning" },
+  busy: { label: "Busy", color: "danger" },
+  unknown: { label: "Not enough data yet", color: "secondary" },
+};
+const hourLabel = (h) => `${((h + 11) % 12) + 1}${h < 12 ? "a" : "p"}`;
+// Opening-hours range shown on the chart.
+const FIRST_HOUR = 5;
+const LAST_HOUR = 23;
+
+// How busy the gym is now, and typical check-ins per hour over the last 4 weeks.
+export default function BusynessCard({ title = "How busy is the gym?" }) {
+  const [data, setData] = useState(null);
+
+  useEffect(() => {
+    let alive = true;
+    const load = () =>
+      api
+        .get("/attendance/busyness")
+        .then(({ data: r }) => alive && setData(r.data))
+        .catch(() => {});
+    load();
+    const id = setInterval(load, 5 * 60_000);
+    return () => {
+      alive = false;
+      clearInterval(id);
+    };
+  }, []);
+
+  if (!data) return null;
+  const level = LEVEL[data.level] || LEVEL.unknown;
+  const hours = data.typical.filter((t) => t.hour >= FIRST_HOUR && t.hour <= LAST_HOUR);
+
+  return (
+    <div className="card border-0 shadow-sm h-100">
+      <div className="card-header bg-transparent fw-semibold d-flex justify-content-between align-items-center">
+        <span>{title}</span>
+        <span className={`badge bg-${level.color}`}>{level.label}</span>
+      </div>
+      <div className="card-body">
+        <div className="mb-2">
+          <span className="h4 fw-bold me-1">{data.current}</span>
+          <span className="text-muted">{data.current === 1 ? "person" : "people"} in the gym now</span>
+        </div>
+        <div style={{ height: 140 }}>
+          <Bar
+            data={{
+              labels: hours.map((t) => hourLabel(t.hour)),
+              datasets: [
+                {
+                  label: "Typical check-ins",
+                  data: hours.map((t) => t.avgCheckIns),
+                  backgroundColor: hours.map((t) => (t.hour === data.hourNow ? "#fb5607" : "rgba(255,158,0,.55)")),
+                  borderRadius: 3,
+                },
+              ],
+            }}
+            options={{
+              maintainAspectRatio: false,
+              plugins: { legend: { display: false } },
+              scales: { y: { beginAtZero: true, ticks: { precision: 0 } }, x: { grid: { display: false } } },
+            }}
+          />
+        </div>
+        <div className="small text-muted mt-1">Typical check-ins per hour (last 4 weeks). Current hour highlighted.</div>
+      </div>
+    </div>
+  );
+}

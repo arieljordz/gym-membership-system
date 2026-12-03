@@ -29,6 +29,7 @@ import Members from "./pages/admin/Members.jsx";
 import Subscriptions from "./pages/admin/Subscriptions.jsx";
 import AdminAttendance from "./pages/admin/AdminAttendance.jsx";
 import Reports from "./pages/admin/Reports.jsx";
+import Insights from "./pages/admin/Insights.jsx";
 
 import Scanner from "./pages/staff/Scanner.jsx";
 import FrontDesk from "./pages/staff/FrontDesk.jsx";
@@ -76,6 +77,7 @@ export default function App() {
             <Route path="/admin/subscriptions" element={<Subscriptions />} />
             <Route path="/admin/attendance" element={<AdminAttendance />} />
             <Route path="/admin/reports" element={<Reports />} />
+            <Route path="/admin/insights" element={<Insights />} />
           </Route>
         </Route>
       </Route>

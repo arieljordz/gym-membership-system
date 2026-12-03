@@ -10,6 +10,12 @@ import "./index.css";
 import { store } from "./app/store.js";
 import App from "./App.jsx";
 
+// Offline support (installable app + live QR without signal). Production only,
+// so the dev server never serves stale code from the cache.
+if ("serviceWorker" in navigator && import.meta.env.PROD) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
+}
+
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
     <Provider store={store}>

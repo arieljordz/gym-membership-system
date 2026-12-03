@@ -1,12 +1,15 @@
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { ApiError } from "../utils/ApiError.js";
 import { sendSuccess, paginate } from "../utils/ApiResponse.js";
-import { parseQrText, verifyQrSignature } from "../utils/qrcode.js";
+import { verifyQrSignature, parseRotatingQr, verifyRotatingOtp } from "../utils/qrcode.js";
 import { sendExcel, sendPdf } from "../utils/exporters.js";
 import QRPass from "../models/QRPass.js";
 import Subscription from "../models/Subscription.js";
 import AttendanceLog from "../models/AttendanceLog.js";
+import User from "../models/User.js";
+import env from "../config/env.js";
 import { dateRangeFilter, startOfDay } from "../utils/dates.js";
+import { getMembershipStatus } from "../services/membershipService.js";
 
 const buildAttendanceFilter = (q) => {
   const { member, result } = q;
@@ -24,20 +27,21 @@ const SCAN_COOLDOWN_MS = 60 * 1000;
 const publicMember = (m) =>
   m ? { _id: m._id, firstName: m.firstName, lastName: m.lastName, email: m.email } : undefined;
 
-// POST /attendance/scan  { qr: "<json string from QR>" }  (staff/admin)
-export const scan = asyncHandler(async (req, res) => {
-  const { qr } = req.body;
+// Shared by QR scans and manual check-ins: decides whether `member` may enter
+// on `sub`, logs every outcome, and checks the member in or out.
+const admit = async ({ req, res, member, sub, pass, method }) => {
   const now = new Date();
+  const methodNote = method === "manual" ? "Manual check-in by staff" : undefined;
 
-  // Every scan outcome is written to the attendance log so reports are complete.
-  const deny = async ({ result, message, notes, member, subscription, extra = {} }) => {
+  const deny = async ({ result, message, extra = {} }) => {
     await AttendanceLog.create({
       member: member?._id,
-      subscription: subscription?._id,
+      subscription: sub?._id,
       date: now,
       scanResult: result,
+      method,
       scannedBy: req.user._id,
-      notes: notes || message,
+      notes: [methodNote, message].filter(Boolean).join(" · "),
     });
     return sendSuccess(res, {
       message,
@@ -45,78 +49,32 @@ export const scan = asyncHandler(async (req, res) => {
     });
   };
 
-  let parsed = null;
-  try {
-    parsed = typeof qr === "string" ? JSON.parse(qr) : qr;
-  } catch {
-    parsed = null;
-  }
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-    return deny({ result: "not_found", message: "Invalid QR Code", notes: "Unreadable QR payload" });
-  }
-
-  const signaturePayload = {
-    memberId: String(parsed.memberId),
-    subscriptionId: String(parsed.subscriptionId),
-    code: String(parsed.code),
-    expiryDate: parsed.expiryDate,
-    sig: parsed.sig,
-  };
-
-  if (!verifyQrSignature(signaturePayload)) {
-    return deny({ result: "not_found", message: "Invalid QR Code", notes: "Invalid or tampered QR" });
-  }
-
-  const pass = await QRPass.findOne({ code: signaturePayload.code }).populate(
-    "member",
-    "firstName lastName email status"
-  );
-
-  if (
-    !pass ||
-    !pass.member ||
-    String(pass.member._id) !== signaturePayload.memberId ||
-    String(pass.subscription) !== signaturePayload.subscriptionId
-  ) {
-    return deny({ result: "not_found", message: "Invalid QR Code", notes: "QR pass not found or superseded" });
-  }
-
-  const member = pass.member;
-
   if (member.status === "disabled") {
-    return deny({ result: "denied_inactive", message: "Account disabled. Access denied.", member });
+    return deny({ result: "denied_inactive", message: "Account disabled. Access denied." });
   }
-  if (!pass.active) {
-    return deny({ result: "denied_inactive", message: "QR pass has been revoked. Access denied.", member });
+  if (pass && !pass.active) {
+    return deny({ result: "denied_inactive", message: "QR pass has been revoked. Access denied." });
   }
-
-  const sub = await Subscription.findById(pass.subscription);
-
   if (sub?.status === "frozen") {
     return deny({
       result: "denied_inactive",
       message: `Membership is frozen${sub.frozenUntil ? ` until ${sub.frozenUntil.toDateString()}` : ""}. Access denied.`,
-      member,
-      subscription: sub,
     });
   }
-
   if (!sub || sub.status !== "active") {
-    return deny({
-      result: "denied_inactive",
-      message: "Membership inactive. Access denied.",
-      member,
-      subscription: sub,
-    });
+    return deny({ result: "denied_inactive", message: "Membership inactive. Access denied." });
   }
-
   if (!sub.endDate || new Date(sub.endDate) < now) {
     return deny({
       result: "denied_expired",
       message: "Membership expired. Access denied.",
-      member,
-      subscription: sub,
       extra: { expiryDate: sub.endDate },
+    });
+  }
+  if (sub.startDate && new Date(sub.startDate) > now) {
+    return deny({
+      result: "denied_inactive",
+      message: `Membership starts on ${new Date(sub.startDate).toDateString()}. Access denied.`,
     });
   }
 
@@ -141,15 +99,13 @@ export const scan = asyncHandler(async (req, res) => {
     });
   }
 
-  const todayStart = startOfDay(now);
-
   // Atomically close today's open session, if any, so two scanners can't both
   // act on the same open log.
   let log = await AttendanceLog.findOneAndUpdate(
     {
       member: member._id,
       scanResult: "granted",
-      timeIn: { $gte: todayStart },
+      timeIn: { $gte: startOfDay(now) },
       timeOut: null,
     },
     { $set: { timeOut: now } },
@@ -164,7 +120,9 @@ export const scan = asyncHandler(async (req, res) => {
       date: now,
       timeIn: now,
       scanResult: "granted",
+      method,
       scannedBy: req.user._id,
+      notes: methodNote,
     });
     action = "checkin";
   }
@@ -183,6 +141,158 @@ export const scan = asyncHandler(async (req, res) => {
       log,
     },
   });
+};
+
+// Logs and answers a scan that doesn't identify a valid pass.
+const rejectQr = async (req, res, notes, message = "Invalid QR Code") => {
+  await AttendanceLog.create({
+    date: new Date(),
+    scanResult: "not_found",
+    method: "qr",
+    scannedBy: req.user._id,
+    notes,
+  });
+  return sendSuccess(res, { message, data: { result: "not_found", access: false } });
+};
+
+// Finds the pass for a fixed (signed JSON) QR payload, or explains why not.
+const passFromStaticQr = async (qr) => {
+  let parsed = null;
+  try {
+    parsed = typeof qr === "string" ? JSON.parse(qr) : qr;
+  } catch {
+    parsed = null;
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return { error: "Unreadable QR payload" };
+
+  const signaturePayload = {
+    memberId: String(parsed.memberId),
+    subscriptionId: String(parsed.subscriptionId),
+    code: String(parsed.code),
+    expiryDate: parsed.expiryDate,
+    sig: parsed.sig,
+  };
+  if (!verifyQrSignature(signaturePayload)) return { error: "Invalid or tampered QR" };
+
+  if (!env.qrStaticAllowed) {
+    return {
+      error: "Fixed QR code (screenshot or printout) used",
+      message: "This QR is no longer accepted. Ask the member to open their live QR in the app.",
+    };
+  }
+
+  const pass = await QRPass.findOne({ code: signaturePayload.code }).populate("member", "firstName lastName email status");
+  if (
+    !pass ||
+    !pass.member ||
+    String(pass.member._id) !== signaturePayload.memberId ||
+    String(pass.subscription) !== signaturePayload.subscriptionId
+  ) {
+    return { error: "QR pass not found or superseded" };
+  }
+  return { pass };
+};
+
+// Finds the pass for a rotating "G2:..." code, or explains why not.
+const passFromRotatingQr = async (token) => {
+  const pass = await QRPass.findOne({ code: token.code })
+    .select("+secret")
+    .populate("member", "firstName lastName email status");
+  if (!pass || !pass.member) return { error: "QR pass not found or superseded" };
+  if (!verifyRotatingOtp(pass.secret, token)) {
+    return {
+      error: "Expired or invalid live code",
+      message: "QR code expired. Ask the member to show the live code in their app (check the phone's clock).",
+    };
+  }
+  return { pass };
+};
+
+// POST /attendance/scan  { qr: "<text from QR>" }  (staff/admin)
+export const scan = asyncHandler(async (req, res) => {
+  const { qr } = req.body;
+  const token = parseRotatingQr(qr);
+  const { pass, error, message } = token ? await passFromRotatingQr(token) : await passFromStaticQr(qr);
+  if (!pass) return rejectQr(req, res, error, message);
+
+  const sub = await Subscription.findById(pass.subscription);
+  return admit({ req, res, member: pass.member, sub, pass, method: "qr" });
+});
+
+// POST /attendance/check-in  { memberId }  (staff/admin)
+// For members who forgot their phone: staff look them up by name instead.
+export const manualCheckIn = asyncHandler(async (req, res) => {
+  const member = await User.findOne({ _id: req.body.memberId, role: "member" }).select(
+    "firstName lastName email status"
+  );
+  if (!member) throw ApiError.notFound("Member not found");
+
+  let { current: sub } = await getMembershipStatus(member._id);
+  if (!sub) {
+    // No current membership: use the latest one so the reason is accurate.
+    sub = await Subscription.findOne({ member: member._id, status: { $ne: "pending" } }).sort({ endDate: -1 });
+  }
+  return admit({ req, res, member, sub, method: "manual" });
+});
+
+// GET /attendance/occupancy  (staff/admin) — who's in the gym right now.
+// Someone who checked in more than PRESENT_HOURS ago without scanning out is
+// assumed to have left.
+const PRESENT_HOURS = 4;
+const presentFilter = (now = new Date()) => ({
+  scanResult: "granted",
+  timeOut: null,
+  timeIn: {
+    $gte: new Date(Math.max(startOfDay(now).getTime(), now.getTime() - PRESENT_HOURS * 60 * 60 * 1000)),
+  },
+});
+
+export const occupancy = asyncHandler(async (_req, res) => {
+  const logs = await AttendanceLog.find(presentFilter())
+    .populate("member", "firstName lastName")
+    .sort({ timeIn: -1 })
+    .limit(500);
+  sendSuccess(res, {
+    data: {
+      count: logs.length,
+      presentHours: PRESENT_HOURS,
+      people: logs.map((l) => ({
+        logId: l._id,
+        member: publicMember(l.member),
+        since: l.timeIn,
+        method: l.method || "qr",
+      })),
+    },
+  });
+});
+
+// GET /attendance/busyness  (any signed-in user) — how busy the gym is now and
+// the typical number of check-ins per hour (last 4 weeks), without names.
+export const busyness = asyncHandler(async (_req, res) => {
+  const now = new Date();
+  const since = new Date(startOfDay(now).getTime() - 28 * 24 * 60 * 60 * 1000);
+  const [current, byHour] = await Promise.all([
+    AttendanceLog.countDocuments(presentFilter(now)),
+    AttendanceLog.aggregate([
+      { $match: { scanResult: "granted", timeIn: { $gte: since, $lt: startOfDay(now) } } },
+      { $group: { _id: { $hour: { date: "$timeIn", timezone: env.timezone } }, count: { $sum: 1 } } },
+    ]),
+  ]);
+  const counts = Object.fromEntries(byHour.map((h) => [h._id, h.count]));
+  const typical = [...Array(24)].map((_, hour) => ({
+    hour,
+    avgCheckIns: Math.round(((counts[hour] || 0) / 28) * 10) / 10,
+  }));
+  const peak = Math.max(...typical.map((t) => t.avgCheckIns), 0);
+  // The level reflects who's in right now, measured against the busiest usual
+  // hour (people present ≈ check-ins per hour, since a visit lasts about an hour).
+  let level = "unknown";
+  if (peak > 0 || current > 0) {
+    const ref = Math.max(peak, 1);
+    level = current >= ref * 0.66 ? "busy" : current >= ref * 0.33 ? "moderate" : "quiet";
+  }
+
+  sendSuccess(res, { data: { current, level, typical, hourNow: now.getHours() } });
 });
 
 export const myAttendance = asyncHandler(async (req, res) => {

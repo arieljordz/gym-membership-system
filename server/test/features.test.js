@@ -86,7 +86,7 @@ test("frozen membership: entry denied, then resume extends it and the queued ren
   assert.equal(r.body.data.status, "frozen");
   assert.equal((await t.call("PATCH", `/subscriptions/${first.sub._id}/freeze`, A, {})).status, 400, "double freeze");
 
-  r = await t.call("POST", "/attendance/scan", S, { qr: JSON.stringify(first.qrPass.payload) });
+  r = await t.call("POST", "/attendance/scan", S, { qr: await t.liveQr(first.qrPass) });
   assert.equal(r.body.data.access, false);
   assert.match(r.body.message, /frozen/i);
 
@@ -118,7 +118,7 @@ test("frozen membership: entry denied, then resume extends it and the queued ren
   const pass = await t.models.QRPass.findOne({ subscription: first.sub._id });
   assert.equal(pass.expirationDate.getTime(), after1.endDate.getTime());
 
-  r = await t.call("POST", "/attendance/scan", S, { qr: JSON.stringify(first.qrPass.payload) });
+  r = await t.call("POST", "/attendance/scan", S, { qr: await t.liveQr(first.qrPass) });
   assert.equal(r.body.data.access, true, "entry allowed again");
 });
 
@@ -181,7 +181,8 @@ test("walk-in sale activates immediately with a receipt; stacks after current co
   assert.equal(payment.proofImage, undefined);
   assert.match(payment.receiptNumber, /^OR-\d{4}-\d{6}$/);
   assert.equal(subscription.status, "active");
-  assert.ok(qrPass?.payload?.sig);
+  assert.ok(qrPass?.code);
+  assert.equal(qrPass.secret, undefined, "pass secret not in staff response");
   assert.ok(await t.models.Notification.exists({ user: walkIn._id, type: "payment_approved" }));
 
   // Member who's already covered: new plan starts when coverage ends.

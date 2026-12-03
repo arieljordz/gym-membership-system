@@ -8,12 +8,15 @@ import {
   computePricing,
   resolvePromo,
   getMembershipStatus,
+  ensurePassSecret,
   freezeSubscription,
   resumeSubscription,
 } from "../services/membershipService.js";
 import { notify } from "../services/notificationService.js";
 import { recordAudit } from "../middleware/audit.js";
 import { parseQueryDate } from "../utils/dates.js";
+import { QR_WINDOW_SECONDS } from "../utils/qrcode.js";
+import env from "../config/env.js";
 
 export const createSubscription = asyncHandler(async (req, res) => {
   const { planId, promoId, promoCode } = req.body;
@@ -59,8 +62,20 @@ export const listMySubscriptions = asyncHandler(async (req, res) => {
 // and the last day the member is covered.
 export const getMyMembership = asyncHandler(async (req, res) => {
   const { current, upcoming, coverageEnd } = await getMembershipStatus(req.user._id);
-  const qrPass = current ? await QRPass.findOne({ subscription: current._id }) : null;
-  sendSuccess(res, { data: { subscription: current, qrPass, upcoming, coverageEnd } });
+  let qrPass = current ? await QRPass.findOne({ subscription: current._id }) : null;
+  if (qrPass) {
+    // The owner's app needs the secret to draw the rotating code (also offline).
+    const secret = await ensurePassSecret(qrPass._id);
+    qrPass = { ...qrPass.toObject(), secret, rotation: { windowSeconds: QR_WINDOW_SECONDS } };
+    if (!env.qrStaticAllowed) {
+      // The fixed code wouldn't be accepted at the door, so don't hand it out.
+      delete qrPass.payload;
+      delete qrPass.qrImage;
+    }
+  }
+  sendSuccess(res, {
+    data: { subscription: current, qrPass, upcoming, coverageEnd, serverTime: new Date().toISOString() },
+  });
 });
 
 // ===== Admin: freeze / resume =====

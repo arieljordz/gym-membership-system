@@ -5,6 +5,7 @@ import api from "../../api/axios.js";
 import StatCard from "../../components/StatCard.jsx";
 import Loader from "../../components/Loader.jsx";
 import QRCard from "../../components/QRCard.jsx";
+import BusynessCard from "../../components/BusynessCard.jsx";
 import { formatDate, daysLeft, formatDateTime, titleCase } from "../../utils/format.js";
 
 export default function MemberDashboard() {
@@ -72,10 +73,14 @@ export default function MemberDashboard() {
         </div>
       </div>
 
+      <div className="mb-4">
+        <BusynessCard />
+      </div>
+
       <div className="row g-4">
         <div className="col-lg-5">
           {sub ? (
-            <QRCard qrPass={membership.qrPass} subscription={sub} user={user} />
+            <QRCard qrPass={membership.qrPass} subscription={sub} user={user} serverTime={membership.serverTime} />
           ) : (
             <div className="card border-0 shadow-sm">
               <div className="card-body text-center py-5">
