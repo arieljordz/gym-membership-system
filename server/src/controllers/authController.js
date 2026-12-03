@@ -3,23 +3,16 @@ import { ApiError } from "../utils/ApiError.js";
 import { sendSuccess } from "../utils/ApiResponse.js";
 import User from "../models/User.js";
 import env from "../config/env.js";
-import {
-  signAccessToken,
-  signRefreshToken,
-  verifyRefreshToken,
-  randomToken,
-  hashToken,
-} from "../utils/token.js";
+import { randomToken, hashToken } from "../utils/token.js";
 import { queueEmail } from "../utils/email.js";
+import { escapeHtml } from "../utils/html.js";
 import { recordAudit } from "../middleware/audit.js";
-
-const buildTokens = (user) => {
-  const payload = { sub: String(user._id), role: user.role };
-  return {
-    accessToken: signAccessToken(payload),
-    refreshToken: signRefreshToken(payload),
-  };
-};
+import {
+  issueSession,
+  rotateSession,
+  revokeSession,
+  revokeAllSessions,
+} from "../services/sessionService.js";
 
 const refreshCookieOptions = {
   httpOnly: true,
@@ -60,7 +53,7 @@ export const register = asyncHandler(async (req, res) => {
     to: user.email,
     subject: "Verify your Gym Membership email",
     text: `Welcome ${user.firstName}! Verify your email: ${verifyUrl}`,
-    html: `<p>Welcome ${user.firstName}!</p><p>Please verify your email:</p><a href="${verifyUrl}">${verifyUrl}</a>`,
+    html: `<p>Welcome ${escapeHtml(user.firstName)}!</p><p>Please verify your email:</p><a href="${escapeHtml(verifyUrl)}">${escapeHtml(verifyUrl)}</a>`,
   });
 
   await recordAudit({ actor: user._id, action: "register", entity: "User", entityId: user._id, req });
@@ -83,7 +76,7 @@ export const login = asyncHandler(async (req, res) => {
   user.lastLoginAt = new Date();
   await user.save({ validateBeforeSave: false });
 
-  const { accessToken, refreshToken } = buildTokens(user);
+  const { accessToken, refreshToken } = await issueSession(user);
   res.cookie("refreshToken", refreshToken, refreshCookieOptions);
 
   sendSuccess(res, {
@@ -96,22 +89,19 @@ export const refresh = asyncHandler(async (req, res) => {
   const token = req.cookies?.refreshToken || req.body?.refreshToken;
   if (!token) throw ApiError.unauthorized("No refresh token provided");
 
-  let decoded;
-  try {
-    decoded = verifyRefreshToken(token);
-  } catch {
-    throw ApiError.unauthorized("Invalid or expired refresh token");
+  const session = await rotateSession(token);
+  if (!session) {
+    res.clearCookie("refreshToken", { ...refreshCookieOptions, maxAge: undefined });
+    throw ApiError.unauthorized("Invalid, expired or revoked refresh token");
   }
 
-  const user = await User.findById(decoded.sub);
-  if (!user) throw ApiError.unauthorized("User not found");
-
-  const { accessToken, refreshToken } = buildTokens(user);
+  const { accessToken, refreshToken } = session;
   res.cookie("refreshToken", refreshToken, refreshCookieOptions);
   sendSuccess(res, { message: "Token refreshed", data: { accessToken, refreshToken } });
 });
 
 export const logout = asyncHandler(async (req, res) => {
+  await revokeSession(req.cookies?.refreshToken || req.body?.refreshToken);
   res.clearCookie("refreshToken", { ...refreshCookieOptions, maxAge: undefined });
   sendSuccess(res, { message: "Logged out successfully" });
 });
@@ -154,7 +144,7 @@ export const forgotPassword = asyncHandler(async (req, res) => {
       to: user.email,
       subject: "Reset your Gym Membership password",
       text: `Reset your password: ${resetUrl}`,
-      html: `<p>Reset your password (valid 1 hour):</p><a href="${resetUrl}">${resetUrl}</a>`,
+      html: `<p>Reset your password (valid 1 hour):</p><a href="${escapeHtml(resetUrl)}">${escapeHtml(resetUrl)}</a>`,
     });
   }
   sendSuccess(res, { message: "If that email exists, a reset link has been sent." });
@@ -178,5 +168,7 @@ export const resetPassword = asyncHandler(async (req, res) => {
   user.passwordResetToken = undefined;
   user.passwordResetExpires = undefined;
   await user.save();
+  // Whoever had the old password may still hold a session: sign out everywhere.
+  await revokeAllSessions(user._id);
   sendSuccess(res, { message: "Password reset successful. You can now log in." });
 });

@@ -31,8 +31,8 @@ const apiLimiter = rateLimit({
 });
 app.use("/api", apiLimiter);
 
-// Serve locally stored payment proofs.
-app.use("/uploads", express.static(path.join(__dirname, "../uploads")));
+// Payment proofs are NOT served statically: they're available only through
+// the authenticated GET /api/payments/:id/proof endpoint.
 
 app.use("/api", routes);
 

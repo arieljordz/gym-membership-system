@@ -5,8 +5,6 @@ import Loader from "../../components/Loader.jsx";
 import Pagination from "../../components/Pagination.jsx";
 import { peso, formatDateTime, titleCase } from "../../utils/format.js";
 
-const API_ORIGIN = (import.meta.env.VITE_API_URL || "/api").replace(/\/api\/?$/, "");
-
 export default function AdminPayments() {
   const [loading, setLoading] = useState(true);
   const [payments, setPayments] = useState([]);
@@ -54,7 +52,22 @@ export default function AdminPayments() {
     }
   };
 
-  const proofSrc = (img) => (img?.startsWith("http") ? img : `${API_ORIGIN}${img}`);
+  // Locally stored proofs are only served to signed-in admins/owners, so fetch
+  // them with the auth header and show them from a blob URL. Cloudinary proofs
+  // are already full URLs.
+  const openProof = async (p) => {
+    if (p.proofImage?.startsWith("http")) return setProof(p.proofImage);
+    try {
+      const { data } = await api.get(`/payments/${p._id}/proof`, { responseType: "blob" });
+      setProof(URL.createObjectURL(data));
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    }
+  };
+  const closeProof = () => {
+    if (proof?.startsWith("blob:")) URL.revokeObjectURL(proof);
+    setProof(null);
+  };
 
   return (
     <div>
@@ -106,7 +119,7 @@ export default function AdminPayments() {
                     </td>
                     <td className="text-end" style={{ minWidth: 200 }}>
                       {p.proofImage && (
-                        <button className="btn btn-sm btn-outline-secondary me-1" onClick={() => setProof(proofSrc(p.proofImage))}>
+                        <button className="btn btn-sm btn-outline-secondary me-1" onClick={() => openProof(p)}>
                           <i className="bi bi-image" />
                         </button>
                       )}
@@ -138,12 +151,12 @@ export default function AdminPayments() {
       <Pagination page={meta.page} pages={meta.pages} onChange={setPage} />
 
       {proof && (
-        <div className="modal d-block" tabIndex="-1" style={{ background: "rgba(0,0,0,.7)" }} onClick={() => setProof(null)}>
+        <div className="modal d-block" tabIndex="-1" style={{ background: "rgba(0,0,0,.7)" }} onClick={closeProof}>
           <div className="modal-dialog modal-dialog-centered modal-lg">
             <div className="modal-content">
               <div className="modal-header">
                 <h5 className="modal-title">Proof of Payment</h5>
-                <button type="button" className="btn-close" onClick={() => setProof(null)} />
+                <button type="button" className="btn-close" onClick={closeProof} />
               </div>
               <div className="modal-body text-center">
                 <img src={proof} alt="proof" className="img-fluid rounded" />

@@ -16,6 +16,11 @@ import {
 } from "../services/membershipService.js";
 
 const run = async () => {
+  // The seeder deletes every collection and creates accounts with known
+  // passwords: never let it run against production.
+  if (env.isProd) {
+    throw new Error("Refusing to seed: NODE_ENV is production and seeding wipes all data.");
+  }
   await connectDB();
   logger.info("Clearing existing data...");
   await Promise.all([

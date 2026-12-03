@@ -1,5 +1,6 @@
 import Notification from "../models/Notification.js";
 import { queueEmail } from "../utils/email.js";
+import { escapeHtml } from "../utils/html.js";
 
 /**
  * Create an in-app notification and optionally send an email.
@@ -32,7 +33,8 @@ export const notify = async ({
       to: user.email,
       subject: title,
       text: message,
-      html: emailHtml || `<p>${message}</p>`,
+      // Messages can include user/admin-supplied text (e.g. a rejection reason).
+      html: emailHtml || `<p>${escapeHtml(message)}</p>`,
     });
   }
   return doc;

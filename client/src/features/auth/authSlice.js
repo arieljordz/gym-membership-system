@@ -35,7 +35,9 @@ export const fetchMe = createAsyncThunk("auth/me", async (_, { rejectWithValue }
 
 export const logoutUser = createAsyncThunk("auth/logout", async () => {
   try {
-    await api.post("/auth/logout");
+    // Send the refresh token so the server revokes this session even when the
+    // API is on another domain and the cookie isn't sent.
+    await api.post("/auth/logout", { refreshToken: localStorage.getItem("refreshToken") });
   } catch {
     /* ignore */
   }

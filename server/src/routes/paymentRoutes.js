@@ -21,6 +21,7 @@ router.post(
 );
 router.get("/mine", payments.listMyPayments);
 router.get("/", authorize("admin"), payments.listPayments);
+router.get("/:id/proof", payments.getPaymentProof);
 router.get("/:id", payments.getPayment);
 router.patch("/:id/approve", authorize("admin"), payments.approvePayment);
 router.patch("/:id/reject", authorize("admin"), payments.rejectPayment);

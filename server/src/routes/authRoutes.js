@@ -47,6 +47,7 @@ router.post("/logout", auth.logout);
 
 router.post(
   "/verify-email",
+  authLimiter,
   [body("email").isEmail(), body("token").notEmpty()],
   validate,
   auth.verifyEmail
@@ -62,6 +63,7 @@ router.post(
 
 router.post(
   "/reset-password",
+  authLimiter,
   [body("email").isEmail(), body("token").notEmpty(), strongPassword],
   validate,
   auth.resetPassword
