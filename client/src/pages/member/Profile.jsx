@@ -38,6 +38,9 @@ export default function Profile() {
     e.preventDefault();
     try {
       const { data } = await api.post("/users/change-password", pwd);
+      // Other devices were signed out; this one gets a fresh session.
+      if (data.data?.accessToken) localStorage.setItem("accessToken", data.data.accessToken);
+      if (data.data?.refreshToken) localStorage.setItem("refreshToken", data.data.refreshToken);
       toast.success(data.message);
       setPwd({ currentPassword: "", newPassword: "" });
     } catch (err) {

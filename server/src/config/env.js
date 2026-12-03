@@ -33,4 +33,26 @@ const env = {
   },
 };
 
+// In production, refuse to start with missing or development-default secrets:
+// anyone who knows the defaults could forge JWTs and QR passes.
+if (env.isProd) {
+  const required = {
+    MONGO_URI: process.env.MONGO_URI,
+    CLIENT_URL: process.env.CLIENT_URL,
+    JWT_ACCESS_SECRET: process.env.JWT_ACCESS_SECRET,
+    JWT_REFRESH_SECRET: process.env.JWT_REFRESH_SECRET,
+    QR_SECRET: process.env.QR_SECRET,
+  };
+  const problems = Object.entries(required)
+    .filter(([, v]) => !v || /change_me/i.test(v))
+    .map(([k]) => k);
+  for (const k of ["JWT_ACCESS_SECRET", "JWT_REFRESH_SECRET", "QR_SECRET"]) {
+    if (required[k] && required[k].length < 32 && !problems.includes(k)) problems.push(`${k} (min 32 chars)`);
+  }
+  if (env.jwt.accessSecret === env.jwt.refreshSecret) problems.push("JWT_ACCESS_SECRET must differ from JWT_REFRESH_SECRET");
+  if (problems.length) {
+    throw new Error(`Refusing to start in production. Missing or insecure env vars: ${problems.join(", ")}`);
+  }
+}
+
 export default env;

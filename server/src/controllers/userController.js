@@ -2,7 +2,10 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import { ApiError } from "../utils/ApiError.js";
 import { sendSuccess, paginate } from "../utils/ApiResponse.js";
 import User from "../models/User.js";
+import env from "../config/env.js";
 import { recordAudit } from "../middleware/audit.js";
+import { escapeRegex } from "../utils/html.js";
+import { issueSession, revokeAllSessions } from "../services/sessionService.js";
 
 export const getMe = asyncHandler(async (req, res) =>
   sendSuccess(res, { data: { user: req.user } })
@@ -25,7 +28,21 @@ export const changePassword = asyncHandler(async (req, res) => {
   }
   user.password = newPassword;
   await user.save();
-  sendSuccess(res, { message: "Password changed successfully" });
+
+  // Sign out every other device, then give this device a fresh session.
+  await revokeAllSessions(user._id);
+  const { accessToken, refreshToken } = await issueSession(user);
+  res.cookie("refreshToken", refreshToken, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: env.isProd,
+    path: "/api/auth",
+    maxAge: 7 * 24 * 60 * 60 * 1000,
+  });
+  sendSuccess(res, {
+    message: "Password changed successfully",
+    data: { accessToken, refreshToken },
+  });
 });
 
 // ===== Admin =====
@@ -35,11 +52,10 @@ export const listUsers = asyncHandler(async (req, res) => {
   if (role) filter.role = role;
   if (status) filter.status = status;
   if (search) {
-    filter.$or = [
-      { firstName: new RegExp(search, "i") },
-      { lastName: new RegExp(search, "i") },
-      { email: new RegExp(search, "i") },
-    ];
+    // Escape so characters like "(" or "+" are matched literally instead of
+    // breaking the query (or building a pathological regex).
+    const re = new RegExp(escapeRegex(String(search).slice(0, 100)), "i");
+    filter.$or = [{ firstName: re }, { lastName: re }, { email: re }];
   }
   const { skip, limit, page } = paginate(req.query, req.query);
   const [items, total] = await Promise.all([
@@ -62,9 +78,21 @@ export const updateUser = asyncHandler(async (req, res) => {
   const { role, status } = req.body;
   const user = await User.findById(req.params.id);
   if (!user) throw ApiError.notFound("User not found");
+
+  // An admin can't demote or disable themselves, so the system always keeps
+  // at least one working admin account.
+  const isSelf = String(user._id) === String(req.user._id);
+  if (isSelf && ((role && role !== "admin") || status === "disabled")) {
+    throw ApiError.badRequest("You cannot change your own role or disable your own account");
+  }
+
+  const roleChanged = Boolean(role) && role !== user.role;
+  const disabled = status === "disabled" && user.status !== "disabled";
   if (role) user.role = role;
   if (status) user.status = status;
   await user.save();
+  // Existing sessions carry the old role/state: force a fresh sign-in.
+  if (roleChanged || disabled) await revokeAllSessions(user._id);
   await recordAudit({ action: "update_user", entity: "User", entityId: user._id, meta: { role, status }, req });
   sendSuccess(res, { message: "User updated", data: { user } });
 });

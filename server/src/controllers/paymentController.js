@@ -1,4 +1,6 @@
 import fs from "fs";
+import path from "path";
+import { uploadDir } from "../middleware/upload.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { ApiError } from "../utils/ApiError.js";
 import { sendSuccess, paginate } from "../utils/ApiResponse.js";
@@ -100,6 +102,24 @@ export const getPayment = asyncHandler(async (req, res) => {
     throw ApiError.forbidden();
   }
   sendSuccess(res, { data: payment });
+});
+
+// GET /payments/:id/proof — streams a locally stored proof image to the payment's
+// owner or an admin. (Uploads are no longer served publicly.)
+export const getPaymentProof = asyncHandler(async (req, res) => {
+  const payment = await Payment.findById(req.params.id).select("member proofImage");
+  if (!payment || !payment.proofImage) throw ApiError.notFound("Proof not found");
+  if (req.user.role !== "admin" && String(payment.member) !== String(req.user._id)) {
+    throw ApiError.forbidden();
+  }
+
+  if (/^https?:\/\//i.test(payment.proofImage)) return res.redirect(payment.proofImage);
+
+  // basename() keeps the lookup inside the uploads folder.
+  const filePath = path.join(uploadDir, path.basename(payment.proofImage));
+  if (!fs.existsSync(filePath)) throw ApiError.notFound("Proof file is missing");
+  res.set("Cache-Control", "private, no-store");
+  res.sendFile(filePath);
 });
 
 export const approvePayment = asyncHandler(async (req, res) => {

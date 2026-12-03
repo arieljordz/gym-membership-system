@@ -32,6 +32,13 @@ const userSchema = new mongoose.Schema(
     passwordResetToken: { type: String, select: false },
     passwordResetExpires: { type: Date, select: false },
     lastLoginAt: { type: Date },
+    // Hashes of currently valid refresh tokens (one per signed-in device).
+    // Removing an entry revokes that session; clearing the list signs out everywhere.
+    refreshSessions: {
+      type: [{ tokenHash: { type: String, required: true }, expiresAt: { type: Date, required: true }, _id: false }],
+      default: [],
+      select: false,
+    },
   },
   { timestamps: true, versionKey: false }
 );
@@ -59,6 +66,7 @@ userSchema.set("toJSON", {
     delete ret.emailVerificationExpires;
     delete ret.passwordResetToken;
     delete ret.passwordResetExpires;
+    delete ret.refreshSessions;
     return ret;
   },
 });
