@@ -15,11 +15,38 @@ import {
   generateQrPassForSubscription,
 } from "../services/membershipService.js";
 
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "::1", "mongo", "mongodb"]);
+
+// The host names in a MongoDB connection string, without credentials or ports.
+const mongoHosts = (uri) => {
+  const m = /^mongodb(\+srv)?:\/\/(?:[^@/]*@)?([^/?]+)/i.exec(uri || "");
+  if (!m) return { srv: false, hosts: [] };
+  const hosts = m[2].split(",").map((h) => h.replace(/:\d+$/, "").toLowerCase());
+  return { srv: Boolean(m[1]), hosts };
+};
+
+// True only when every host is on this machine (or a local Docker container).
+// mongodb+srv:// is always a hosted cluster such as Atlas.
+const isLocalMongoUri = (uri) => {
+  const { srv, hosts } = mongoHosts(uri);
+  return !srv && hosts.length > 0 && hosts.every((h) => LOCAL_HOSTS.has(h));
+};
+
 const run = async () => {
   // The seeder deletes every collection and creates accounts with known
   // passwords: never let it run against production.
   if (env.isProd) {
     throw new Error("Refusing to seed: NODE_ENV is production and seeding wipes all data.");
+  }
+  // A local .env may point at a hosted (possibly production) database, so
+  // NODE_ENV alone is not enough. Remote databases need an explicit --force.
+  if (!isLocalMongoUri(env.mongoUri) && !process.argv.includes("--force")) {
+    const { hosts } = mongoHosts(env.mongoUri);
+    throw new Error(
+      `Refusing to seed: MONGO_URI points at a remote database (${hosts.join(", ") || "unknown host"}). ` +
+        "Seeding DELETES all users, plans, subscriptions, payments and check-ins. " +
+        "Point MONGO_URI at a local database, or run \"npm run seed -- --force\" if you really mean to wipe it."
+    );
   }
   await connectDB();
   logger.info("Clearing existing data...");
