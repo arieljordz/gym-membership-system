@@ -179,6 +179,13 @@ The client ships a web app manifest and a service worker (`client/public/sw.js`,
 only). It caches the app shell and the member's last membership, profile and attendance responses,
 so the live QR opens without signal. The cached data is cleared on logout or when the session expires.
 
+**Installing:** open the deployed site (HTTPS, or `localhost` after `npm run build && npm --prefix client run preview`).
+- Chrome / Edge / Android: use the **Install app** button in the top bar (or the install icon in the address bar).
+- iPhone / iPad (Safari): tap **Share → Add to Home Screen** (the Install button shows this hint).
+
+The installed app opens on `/dashboard` and has shortcuts to the QR pass and attendance (long-press the icon).
+The service worker is only registered in production builds, so `npm run dev` won't offer installation.
+
 ---
 
 ## 📊 Reports & Exports

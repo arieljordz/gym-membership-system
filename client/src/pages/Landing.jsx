@@ -1,5 +1,6 @@
 import { Link, Navigate } from "react-router-dom";
 import { useSelector } from "react-redux";
+import InstallAppButton from "../components/InstallAppButton.jsx";
 
 const features = [
   { icon: "bi-qr-code", title: "QR Membership Pass", text: "Get a secure digital pass for fast gym entry." },
@@ -26,6 +27,7 @@ export default function Landing() {
             <h4 className="mb-0 fw-bold">FitZone Gym</h4>
           </div>
           <div className="d-flex gap-2">
+            <InstallAppButton className="btn btn-outline-light btn-sm" />
             <Link to="/login" className="btn btn-outline-light btn-sm">
               Login
             </Link>
