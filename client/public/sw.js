@@ -10,21 +10,37 @@
  * - A few member GET endpoints: network first, fall back to the last good copy.
  *   Everything else from the API goes straight to the network, uncached.
  */
-const VERSION = "v1";
+const VERSION = "v2";
 const SHELL_CACHE = `fitzone-shell-${VERSION}`;
 const API_CACHE = "fitzone-api"; // cleared by the app on logout
-const SHELL_URLS = ["/", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png"];
+const SHELL_URLS = [
+  "/manifest.webmanifest",
+  "/icons/icon-192.png",
+  "/icons/icon-512.png",
+  "/icons/icon-maskable-192.png",
+  "/icons/icon-maskable-512.png",
+  "/icons/apple-touch-icon.png",
+];
 
 // API paths (suffix match, so it works whether the API is on /api or another host).
 const OFFLINE_API = ["/subscriptions/membership", "/users/me", "/attendance/mine"];
 
+// Cache index.html plus the hashed JS/CSS it references, so the app opens
+// offline even if the first visit never made a second page load. Fonts and
+// other files are picked up by the runtime cache as they are requested.
+async function precacheShell() {
+  const cache = await caches.open(SHELL_CACHE);
+  await cache.addAll(SHELL_URLS);
+  const response = await fetch("/", { cache: "no-cache" });
+  if (!response.ok) return;
+  const html = await response.clone().text();
+  await cache.put("/", response);
+  const assets = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1]);
+  await cache.addAll([...new Set(assets)]);
+}
+
 self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches
-      .open(SHELL_CACHE)
-      .then((c) => c.addAll(SHELL_URLS))
-      .then(() => self.skipWaiting())
-  );
+  event.waitUntil(precacheShell().then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (event) => {

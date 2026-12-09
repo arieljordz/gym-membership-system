@@ -5,6 +5,7 @@ import api from "../api/axios.js";
 import { toggleTheme } from "../features/theme/themeSlice.js";
 import { logoutUser } from "../features/auth/authSlice.js";
 import { formatDateTime } from "../utils/format.js";
+import InstallAppButton from "./InstallAppButton.jsx";
 
 export default function Navbar({ onToggleSidebar }) {
   const dispatch = useDispatch();
@@ -51,6 +52,7 @@ export default function Navbar({ onToggleSidebar }) {
         </button>
         <span className="navbar-brand mb-0 h6 d-none d-sm-inline">Gym Membership System</span>
         <div className="d-flex align-items-center gap-2 ms-auto">
+          <InstallAppButton />
           <button className="btn btn-outline-secondary btn-sm" onClick={() => dispatch(toggleTheme())} title="Toggle theme">
             <i className={`bi ${mode === "dark" ? "bi-sun" : "bi-moon-stars"}`} />
           </button>
