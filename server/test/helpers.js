@@ -12,7 +12,7 @@ export const PASSWORD = "Passw0rd123";
 export const setupTestApp = async () => {
   const dbName = `gym_test_${process.pid}_${Date.now()}`;
   process.env.NODE_ENV = "test";
-  process.env.MONGO_URI = `${MONGO_URL}/${dbName}`;
+  process.env.MONGODB_URI = `${MONGO_URL}/${dbName}`;
   // Cloudinary/SMTP off: proofs stay local, emails are only logged. Set to ""
   // (not deleted) so dotenv can't fill them in from a developer's .env.
   for (const k of ["CLOUDINARY_CLOUD_NAME", "CLOUDINARY_API_KEY", "CLOUDINARY_API_SECRET", "SMTP_USER", "SMTP_PASS"]) {
@@ -34,7 +34,7 @@ export const setupTestApp = async () => {
     JobRun: (await import("../src/models/JobRun.js")).default,
   };
 
-  await mongoose.connect(process.env.MONGO_URI, { serverSelectionTimeoutMS: 5000 });
+  await mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 5000 });
   await Promise.all(Object.values(models).map((m) => m.init())); // build indexes
   const server = app.listen(0);
   const root = `http://127.0.0.1:${server.address().port}`;

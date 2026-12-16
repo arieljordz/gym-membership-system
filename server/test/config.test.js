@@ -11,7 +11,7 @@ const serverDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..
 const goodProdEnv = {
   NODE_ENV: "production",
   // Unreachable on purpose: if a guard ever failed, nothing could be touched.
-  MONGO_URI: "mongodb://127.0.0.1:1/never_used",
+  MONGODB_URI: "mongodb://127.0.0.1:1/never_used",
   CLIENT_URL: "https://example.test",
   JWT_ACCESS_SECRET: "a".repeat(40),
   JWT_REFRESH_SECRET: "b".repeat(40),
@@ -30,7 +30,7 @@ const run = (args, env) =>
 const loadEnv = (env) => run(["--input-type=module", "-e", 'await import("./src/config/env.js")'], env);
 
 test("production refuses to start without secrets", () => {
-  const r = loadEnv({ NODE_ENV: "production", MONGO_URI: "", JWT_ACCESS_SECRET: "", JWT_REFRESH_SECRET: "", QR_SECRET: "", CLIENT_URL: "" });
+  const r = loadEnv({ NODE_ENV: "production", MONGODB_URI: "", JWT_ACCESS_SECRET: "", JWT_REFRESH_SECRET: "", QR_SECRET: "", CLIENT_URL: "" });
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /Refusing to start/);
 });

@@ -43,9 +43,9 @@ const run = async () => {
   if (!isLocalMongoUri(env.mongoUri) && !process.argv.includes("--force")) {
     const { hosts } = mongoHosts(env.mongoUri);
     throw new Error(
-      `Refusing to seed: MONGO_URI points at a remote database (${hosts.join(", ") || "unknown host"}). ` +
+      `Refusing to seed: MONGODB_URI points at a remote database (${hosts.join(", ") || "unknown host"}). ` +
         "Seeding DELETES all users, plans, subscriptions, payments and check-ins. " +
-        "Point MONGO_URI at a local database, or run \"npm run seed -- --force\" if you really mean to wipe it."
+        "Point MONGODB_URI at a local database, or run \"npm run seed -- --force\" if you really mean to wipe it."
     );
   }
   await connectDB();

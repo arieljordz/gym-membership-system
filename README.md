@@ -141,7 +141,7 @@ Open **http://localhost:5173**.
 |----------|-------------|---------|
 | `PORT` | API port | `5000` |
 | `CLIENT_URL` | Frontend origin (CORS) | `http://localhost:5173` |
-| `MONGO_URI` | MongoDB connection string | `mongodb://127.0.0.1:27017/gym_membership` |
+| `MONGODB_URI` | MongoDB connection string | `mongodb://127.0.0.1:27017/gym_membership` |
 | `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET` | JWT signing secrets (must differ) | **required in prod**, ≥ 32 chars |
 | `JWT_ACCESS_EXPIRES` / `JWT_REFRESH_EXPIRES` | Token lifetimes | `15m` / `7d` |
 | `QR_SECRET` | HMAC secret for signing QR passes | **required in prod**, ≥ 32 chars |
@@ -152,7 +152,7 @@ Open **http://localhost:5173**.
 | `CLOUDINARY_*` | Image uploads (optional; falls back to local `/uploads`) | — |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Seed admin credentials | see table above |
 
-With `NODE_ENV=production` the API refuses to start if `MONGO_URI`, `CLIENT_URL`,
+With `NODE_ENV=production` the API refuses to start if `MONGODB_URI`, `CLIENT_URL`,
 `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` or `QR_SECRET` is missing, too short or
 still a development default, and `npm run seed` refuses to run (it wipes all data).
 
