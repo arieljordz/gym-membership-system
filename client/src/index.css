@@ -209,7 +209,11 @@ h1, h2, h3, .h1, .h2, .h3, .display-1, .display-4, .font-display {
 .auth-card [role="alert"]:empty { display: none; }
 .auth-foot { margin: 0; text-align: center; }
 .auth-link, .auth-foot a, .site-foot a { display: inline-block; padding-block: 0.6rem; }
-.demo { margin-top: 1rem; padding-top: 1.25rem; border-top: 1px solid var(--bs-border-color); }
+.demo { margin-top: 1rem; padding-top: 0.5rem; border-top: 1px solid var(--bs-border-color); }
+.demo summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 44px; font-weight: 600; cursor: pointer; list-style: none; }
+.demo summary::-webkit-details-marker { display: none; }
+.demo summary .bi { transition: transform 0.2s; }
+.demo[open] summary .bi { transform: rotate(180deg); }
 .demo ul { margin: 0; padding: 0; list-style: none; }
 .demo li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-top: 0.9rem; }
 .demo li > div { min-width: 0; overflow-wrap: anywhere; }

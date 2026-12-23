@@ -78,12 +78,13 @@ export default function Login() {
         </Link>
       </form>
       {DEMO_ACCOUNTS.length > 0 && (
-        <section className="demo" aria-labelledby="demo-title">
-          <h2 className="h5 mb-1" id="demo-title">
-            Just exploring?
-          </h2>
+        <details className="demo">
+          <summary>
+            Just exploring? Use a test account
+            <i className="bi bi-chevron-down" aria-hidden="true" />
+          </summary>
           <p className="text-muted small mb-0">
-            Use a test account. Everyone shares them, so don't enter personal details or send real payments.
+            Everyone shares these accounts, so don't enter personal details or send real payments.
           </p>
           <ul>
             {DEMO_ACCOUNTS.map(({ role, email, password }) => (
@@ -105,7 +106,7 @@ export default function Login() {
               </li>
             ))}
           </ul>
-        </section>
+        </details>
       )}
     </AuthPage>
   );
