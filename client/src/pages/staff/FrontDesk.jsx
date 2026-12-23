@@ -109,7 +109,7 @@ export default function FrontDesk() {
     const { subscription, payment } = done;
     return (
       <div>
-        <h4 className="fw-bold mb-3">Front Desk</h4>
+        <h1 className="page-title mb-3">Front Desk</h1>
         <div className="card border-0 shadow-sm">
           <div className="card-body text-center py-4">
             <i className="bi bi-check-circle-fill text-success" style={{ fontSize: "3rem" }} />
@@ -139,7 +139,7 @@ export default function FrontDesk() {
               >
                 <i className="bi bi-printer me-1" /> Receipt (PDF)
               </button>
-              <button className="btn btn-warning" onClick={reset}>
+              <button className="btn btn-primary" onClick={reset}>
                 New sale
               </button>
             </div>
@@ -151,7 +151,7 @@ export default function FrontDesk() {
 
   return (
     <div>
-      <h4 className="fw-bold mb-1">Front Desk</h4>
+      <h1 className="page-title mb-1">Front Desk</h1>
       <p className="text-muted">Take a payment in person and activate the membership right away.</p>
 
       <div className="row g-4">
@@ -209,7 +209,7 @@ export default function FrontDesk() {
                     </div>
                   </div>
                   <p className="small text-muted mt-2 mb-2">They'll get an email to set their own password.</p>
-                  <button className="btn btn-warning w-100" disabled={busy}>
+                  <button className="btn btn-primary w-100" disabled={busy}>
                     {busy ? "Saving..." : "Register member"}
                   </button>
                 </form>
@@ -313,7 +313,7 @@ export default function FrontDesk() {
                       </div>
                     );
                   })()}
-                  <button className="btn btn-warning w-100" disabled={!member || busy}>
+                  <button className="btn btn-primary w-100" disabled={!member || busy}>
                     {busy ? "Recording..." : "Record payment & activate"}
                   </button>
                   {!member && <p className="small text-muted mt-2 mb-0">Choose or register a member first.</p>}

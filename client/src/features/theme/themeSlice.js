@@ -1,6 +1,9 @@
 import { createSlice } from "@reduxjs/toolkit";
 
-const initial = localStorage.getItem("theme") || "light";
+// The saved choice wins; first-time visitors get their device's setting.
+const initial =
+  localStorage.getItem("theme") ||
+  (window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light");
 document.documentElement.setAttribute("data-bs-theme", initial);
 
 const apply = (mode) => {

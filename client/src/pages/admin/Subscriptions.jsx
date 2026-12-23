@@ -1,12 +1,22 @@
 import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import api, { getErrorMessage } from "../../api/axios.js";
+import { useConfirm } from "../../components/ConfirmProvider.jsx";
 import Loader from "../../components/Loader.jsx";
 import Pagination from "../../components/Pagination.jsx";
 import { peso, formatDate, titleCase } from "../../utils/format.js";
 import { STATUS_BADGE } from "../../utils/constants.js";
 
+const MAX_FREEZE_DAYS = 90;
+// YYYY-MM-DD in local time, for date inputs.
+const dayFromNow = (n) => {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
 export default function Subscriptions() {
+  const confirm = useConfirm();
   const [loading, setLoading] = useState(true);
   const [subs, setSubs] = useState([]);
   const [meta, setMeta] = useState({ page: 1, pages: 1 });
@@ -27,16 +37,27 @@ export default function Subscriptions() {
   };
 
   const freeze = async (s) => {
-    const until = window.prompt(
-      `Freeze ${s.member?.firstName || "this member"}'s membership until (YYYY-MM-DD)? Leave blank to freeze until you resume it.`,
-      ""
-    );
-    if (until === null) return;
-    const reason = window.prompt("Reason (optional)", "") ?? "";
+    const answer = await confirm({
+      title: `Freeze ${s.member?.firstName || "this member"}'s membership?`,
+      message: "Gym entry is paused, and the end date moves back by the time it's frozen.",
+      confirmLabel: "Freeze membership",
+      fields: [
+        {
+          name: "until",
+          label: "Resume on (optional)",
+          type: "date",
+          min: dayFromNow(1),
+          max: dayFromNow(MAX_FREEZE_DAYS),
+          help: "Leave blank to freeze until you resume it.",
+        },
+        { name: "reason", label: "Reason (optional)", maxLength: 200 },
+      ],
+    });
+    if (!answer) return;
     try {
       await api.patch(`/subscriptions/${s._id}/freeze`, {
-        until: until.trim() || undefined,
-        reason: reason.trim() || undefined,
+        until: answer.until || undefined,
+        reason: answer.reason.trim() || undefined,
       });
       toast.success("Membership frozen");
       load();
@@ -46,7 +67,12 @@ export default function Subscriptions() {
   };
 
   const unfreeze = async (s) => {
-    if (!window.confirm(`Resume ${s.member?.firstName || "this member"}'s membership now?`)) return;
+    const ok = await confirm({
+      title: `Resume ${s.member?.firstName || "this member"}'s membership?`,
+      message: "They can enter the gym again right away.",
+      confirmLabel: "Resume membership",
+    });
+    if (!ok) return;
     try {
       const { data } = await api.patch(`/subscriptions/${s._id}/unfreeze`);
       toast.success(data.message);
@@ -70,10 +96,10 @@ export default function Subscriptions() {
   return (
     <div>
       <div className="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-        <h4 className="fw-bold mb-0">Subscriptions</h4>
-        <div className="btn-group">
+        <h1 className="page-title mb-0">Subscriptions</h1>
+        <div className="btn-group filter-tabs">
           {["", "pending", "active", "frozen", "expired", "cancelled"].map((s) => (
-            <button key={s || "all"} className={`btn btn-sm ${status === s ? "btn-warning" : "btn-outline-secondary"}`} onClick={() => { setPage(1); setStatus(s); }}>
+            <button key={s || "all"} className={`btn btn-sm ${status === s ? "btn-primary" : "btn-outline-secondary"}`} onClick={() => { setPage(1); setStatus(s); }}>
               {s ? titleCase(s) : "All"}
             </button>
           ))}

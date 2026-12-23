@@ -65,7 +65,7 @@ export default function AdminDashboard() {
 
   return (
     <div>
-      <h4 className="fw-bold mb-3">Admin Dashboard</h4>
+      <h1 className="page-title mb-3">Admin Dashboard</h1>
 
       <div className="row g-3 mb-2">
         <div className="col-sm-6 col-xl-3">

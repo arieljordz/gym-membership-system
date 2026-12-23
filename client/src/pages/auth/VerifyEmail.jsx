@@ -44,7 +44,7 @@ export default function VerifyEmail() {
               <i className="bi bi-check-circle-fill text-success display-4" />
               <h5 className="mt-2">Email Verified</h5>
               <p className="text-muted small">{message}</p>
-              <Link to="/login" className="btn btn-warning">
+              <Link to="/login" className="btn btn-primary">
                 Continue to Login
               </Link>
             </>

@@ -1,26 +1,33 @@
-import { useState } from "react";
-import { Outlet } from "react-router-dom";
+import { useEffect } from "react";
+import { Outlet, useLocation } from "react-router-dom";
 import Sidebar from "./Sidebar.jsx";
 import Navbar from "./Navbar.jsx";
+import TabBar from "./TabBar.jsx";
 
 export default function Layout() {
-  const [open, setOpen] = useState(false);
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+
+  const skipToContent = (e) => {
+    e.preventDefault();
+    document.getElementById("main")?.focus();
+  };
+
   return (
-    <div className="app-shell">
-      <Sidebar open={open} onNavigate={() => setOpen(false)} />
-      {open && (
-        <div
-          className="position-fixed top-0 start-0 w-100 h-100 d-lg-none"
-          style={{ background: "rgba(0,0,0,.4)", zIndex: 1035 }}
-          onClick={() => setOpen(false)}
-        />
-      )}
+    <>
+      <a href="#main" className="skip-link" onClick={skipToContent}>
+        Skip to content
+      </a>
+      <Sidebar />
       <div className="main-area">
-        <Navbar onToggleSidebar={() => setOpen((v) => !v)} />
-        <main className="content">
+        <Navbar />
+        <main className="content" id="main" tabIndex={-1}>
           <Outlet />
         </main>
       </div>
-    </div>
+      <TabBar />
+    </>
   );
 }

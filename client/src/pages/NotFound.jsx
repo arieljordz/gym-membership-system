@@ -6,7 +6,7 @@ export default function NotFound() {
       <div className="text-center text-white">
         <h1 className="display-1 fw-bold">404</h1>
         <p className="lead">Page not found.</p>
-        <Link to="/" className="btn btn-warning">
+        <Link to="/" className="btn btn-primary">
           Go Home
         </Link>
       </div>

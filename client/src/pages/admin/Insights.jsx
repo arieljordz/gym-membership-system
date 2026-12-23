@@ -24,7 +24,7 @@ export default function Insights() {
 
   return (
     <div>
-      <h4 className="fw-bold mb-1">Insights</h4>
+      <h1 className="page-title mb-1">Insights</h1>
       <p className="text-muted">Retention and revenue health.</p>
 
       <div className="row g-3 mb-4">

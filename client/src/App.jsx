@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
+import { ToastContainer } from "react-toastify";
 import { fetchMe, setInitialized } from "./features/auth/authSlice.js";
 
 import Layout from "./components/Layout.jsx";
@@ -38,6 +39,7 @@ import NotFound from "./pages/NotFound.jsx";
 export default function App() {
   const dispatch = useDispatch();
   const token = useSelector((s) => s.auth.token);
+  const mode = useSelector((s) => s.theme.mode);
 
   useEffect(() => {
     if (token) dispatch(fetchMe());
@@ -46,43 +48,46 @@ export default function App() {
   }, []);
 
   return (
-    <Routes>
-      <Route path="/" element={<Landing />} />
-      <Route path="/login" element={<Login />} />
-      <Route path="/register" element={<Register />} />
-      <Route path="/forgot-password" element={<ForgotPassword />} />
-      <Route path="/reset-password" element={<ResetPassword />} />
-      <Route path="/verify-email" element={<VerifyEmail />} />
+    <>
+      <Routes>
+        <Route path="/" element={<Landing />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
+        <Route path="/verify-email" element={<VerifyEmail />} />
 
-      <Route element={<ProtectedRoute />}>
-        <Route element={<Layout />}>
-          <Route path="/dashboard" element={<MemberDashboard />} />
-          <Route path="/plans" element={<Plans />} />
-          <Route path="/membership" element={<MyMembership />} />
-          <Route path="/attendance" element={<MyAttendance />} />
-          <Route path="/payments" element={<MyPayments />} />
-          <Route path="/profile" element={<Profile />} />
+        <Route element={<ProtectedRoute />}>
+          <Route element={<Layout />}>
+            <Route path="/dashboard" element={<MemberDashboard />} />
+            <Route path="/plans" element={<Plans />} />
+            <Route path="/membership" element={<MyMembership />} />
+            <Route path="/attendance" element={<MyAttendance />} />
+            <Route path="/payments" element={<MyPayments />} />
+            <Route path="/profile" element={<Profile />} />
 
-          <Route element={<RoleRoute roles={["admin", "staff"]} />}>
-            <Route path="/scanner" element={<Scanner />} />
-            <Route path="/front-desk" element={<FrontDesk />} />
-          </Route>
+            <Route element={<RoleRoute roles={["admin", "staff"]} />}>
+              <Route path="/scanner" element={<Scanner />} />
+              <Route path="/front-desk" element={<FrontDesk />} />
+            </Route>
 
-          <Route element={<RoleRoute roles={["admin"]} />}>
-            <Route path="/admin" element={<AdminDashboard />} />
-            <Route path="/admin/plans" element={<ManagePlans />} />
-            <Route path="/admin/promos" element={<ManagePromos />} />
-            <Route path="/admin/payments" element={<AdminPayments />} />
-            <Route path="/admin/members" element={<Members />} />
-            <Route path="/admin/subscriptions" element={<Subscriptions />} />
-            <Route path="/admin/attendance" element={<AdminAttendance />} />
-            <Route path="/admin/reports" element={<Reports />} />
-            <Route path="/admin/insights" element={<Insights />} />
+            <Route element={<RoleRoute roles={["admin"]} />}>
+              <Route path="/admin" element={<AdminDashboard />} />
+              <Route path="/admin/plans" element={<ManagePlans />} />
+              <Route path="/admin/promos" element={<ManagePromos />} />
+              <Route path="/admin/payments" element={<AdminPayments />} />
+              <Route path="/admin/members" element={<Members />} />
+              <Route path="/admin/subscriptions" element={<Subscriptions />} />
+              <Route path="/admin/attendance" element={<AdminAttendance />} />
+              <Route path="/admin/reports" element={<Reports />} />
+              <Route path="/admin/insights" element={<Insights />} />
+            </Route>
           </Route>
         </Route>
-      </Route>
 
-      <Route path="*" element={<NotFound />} />
-    </Routes>
+        <Route path="*" element={<NotFound />} />
+      </Routes>
+      <ToastContainer position="top-right" autoClose={4000} newestOnTop theme={mode} />
+    </>
   );
 }

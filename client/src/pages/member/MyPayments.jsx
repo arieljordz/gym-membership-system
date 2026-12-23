@@ -38,7 +38,7 @@ export default function MyPayments() {
 
   return (
     <div>
-      <h4 className="fw-bold mb-3">My Payment History</h4>
+      <h1 className="page-title mb-3">My Payment History</h1>
       <div className="card border-0 shadow-sm">
         <div className="table-responsive">
           <table className="table align-middle mb-0">

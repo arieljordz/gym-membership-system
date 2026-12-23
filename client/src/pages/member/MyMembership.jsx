@@ -33,7 +33,7 @@ export default function MyMembership() {
           <i className="bi bi-qr-code display-4 text-muted" />
           <h5 className="mt-3">No Active Membership</h5>
           <p className="text-muted">Subscribe to a plan to receive your QR membership pass.</p>
-          <Link to="/plans" className="btn btn-warning">
+          <Link to="/plans" className="btn btn-primary">
             Browse Plans
           </Link>
         </div>
@@ -47,8 +47,8 @@ export default function MyMembership() {
   return (
     <div>
       <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-        <h4 className="fw-bold mb-0">My QR Membership Pass</h4>
-        <Link to={`/plans?plan=${sub.plan?._id || ""}`} className="btn btn-warning btn-sm">
+        <h1 className="page-title mb-0">My QR Membership Pass</h1>
+        <Link to={`/plans?plan=${sub.plan?._id || ""}`} className="btn btn-primary btn-sm">
           <i className="bi bi-arrow-repeat me-1" /> Renew
         </Link>
       </div>

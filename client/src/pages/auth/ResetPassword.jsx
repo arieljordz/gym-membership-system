@@ -34,7 +34,7 @@ export default function ResetPassword() {
     <div className="auth-wrapper">
       <div className="auth-card card shadow-lg border-0">
         <div className="card-body p-4 p-md-5">
-          <h4 className="fw-bold">Reset Password</h4>
+          <h1 className="page-title">Reset Password</h1>
           {!token || !email ? (
             <div className="alert alert-danger small">Invalid or missing reset link.</div>
           ) : (
@@ -60,7 +60,7 @@ export default function ResetPassword() {
                   required
                 />
               </div>
-              <button className="btn btn-warning w-100" disabled={loading}>
+              <button className="btn btn-primary w-100" disabled={loading}>
                 {loading ? "Resetting..." : "Reset Password"}
               </button>
             </form>

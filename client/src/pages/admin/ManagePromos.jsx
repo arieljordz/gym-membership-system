@@ -1,13 +1,16 @@
 import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import api, { getErrorMessage } from "../../api/axios.js";
+import { useConfirm } from "../../components/ConfirmProvider.jsx";
 import Loader from "../../components/Loader.jsx";
+import Modal from "../../components/Modal.jsx";
 import { formatDate } from "../../utils/format.js";
 
 const today = new Date().toISOString().slice(0, 10);
 const empty = { promoName: "", code: "", discountPercentage: 10, startDate: today, endDate: today, status: "active", description: "" };
 
 export default function ManagePromos() {
+  const confirm = useConfirm();
   const [loading, setLoading] = useState(true);
   const [promos, setPromos] = useState([]);
   const [show, setShow] = useState(false);
@@ -60,7 +63,13 @@ export default function ManagePromos() {
     load();
   };
   const remove = async (p) => {
-    if (!window.confirm(`Delete promo "${p.promoName}"?`)) return;
+    const ok = await confirm({
+      title: `Delete "${p.promoName}"?`,
+      message: "This can't be undone. To stop offering it but keep it, deactivate it instead.",
+      confirmLabel: "Delete promo",
+      danger: true,
+    });
+    if (!ok) return;
     try {
       await api.delete(`/promos/${p._id}`);
       toast.success("Promo deleted");
@@ -75,8 +84,8 @@ export default function ManagePromos() {
   return (
     <div>
       <div className="d-flex justify-content-between align-items-center mb-3">
-        <h4 className="fw-bold mb-0">Promotions</h4>
-        <button className="btn btn-warning" onClick={openCreate}>
+        <h1 className="page-title mb-0">Promotions</h1>
+        <button className="btn btn-primary" onClick={openCreate}>
           <i className="bi bi-plus-lg me-1" /> Add Promo
         </button>
       </div>
@@ -110,13 +119,13 @@ export default function ManagePromos() {
                     <span className={`badge bg-${p.status === "active" ? "success" : "secondary"}`}>{p.status}</span>
                   </td>
                   <td className="text-end">
-                    <button className="btn btn-sm btn-outline-secondary me-1" onClick={() => toggle(p)}>
+                    <button className="btn btn-sm btn-outline-secondary me-1" onClick={() => toggle(p)} aria-label={`${p.status === "active" ? "Deactivate" : "Activate"} ${p.promoName}`}>
                       <i className={`bi ${p.status === "active" ? "bi-toggle-on" : "bi-toggle-off"}`} />
                     </button>
-                    <button className="btn btn-sm btn-outline-primary me-1" onClick={() => openEdit(p)}>
+                    <button className="btn btn-sm btn-outline-secondary me-1" onClick={() => openEdit(p)} aria-label={`Edit ${p.promoName}`}>
                       <i className="bi bi-pencil" />
                     </button>
-                    <button className="btn btn-sm btn-outline-danger" onClick={() => remove(p)}>
+                    <button className="btn btn-sm btn-outline-danger" onClick={() => remove(p)} aria-label={`Delete ${p.promoName}`}>
                       <i className="bi bi-trash" />
                     </button>
                   </td>
@@ -128,57 +137,53 @@ export default function ManagePromos() {
       </div>
 
       {show && (
-        <div className="modal d-block" tabIndex="-1" style={{ background: "rgba(0,0,0,.5)" }}>
-          <div className="modal-dialog modal-dialog-centered">
-            <div className="modal-content">
-              <form onSubmit={save}>
-                <div className="modal-header">
-                  <h5 className="modal-title">{editing ? "Edit Promo" : "Add Promo"}</h5>
-                  <button type="button" className="btn-close" onClick={() => setShow(false)} />
-                </div>
-                <div className="modal-body row g-3">
-                  <div className="col-md-8">
-                    <label className="form-label">Promo Name</label>
-                    <input className="form-control" value={form.promoName} onChange={(e) => setForm({ ...form, promoName: e.target.value })} required />
-                  </div>
-                  <div className="col-md-4">
-                    <label className="form-label">Code</label>
-                    <input className="form-control" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} />
-                  </div>
-                  <div className="col-md-4">
-                    <label className="form-label">Discount %</label>
-                    <input type="number" min="0" max="100" className="form-control" value={form.discountPercentage} onChange={(e) => setForm({ ...form, discountPercentage: e.target.value })} required />
-                  </div>
-                  <div className="col-md-4">
-                    <label className="form-label">Start Date</label>
-                    <input type="date" className="form-control" value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} required />
-                  </div>
-                  <div className="col-md-4">
-                    <label className="form-label">End Date</label>
-                    <input type="date" className="form-control" value={form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })} required />
-                  </div>
-                  <div className="col-md-6">
-                    <label className="form-label">Status</label>
-                    <select className="form-select" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
-                      <option value="active">Active</option>
-                      <option value="inactive">Inactive</option>
-                    </select>
-                  </div>
-                  <div className="col-12">
-                    <label className="form-label">Description</label>
-                    <input className="form-control" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
-                  </div>
-                </div>
-                <div className="modal-footer">
-                  <button type="button" className="btn btn-secondary" onClick={() => setShow(false)}>
-                    Cancel
-                  </button>
-                  <button className="btn btn-warning">{editing ? "Save Changes" : "Create Promo"}</button>
-                </div>
-              </form>
+        <Modal
+          title={editing ? "Edit promo" : "Add promo"}
+          onClose={() => setShow(false)}
+          onSubmit={save}
+          footer={
+            <>
+              <button type="button" className="btn btn-outline-secondary" onClick={() => setShow(false)}>
+                Cancel
+              </button>
+              <button className="btn btn-primary">{editing ? "Save changes" : "Create promo"}</button>
+            </>
+          }
+        >
+          <div className="row g-3">
+            <div className="col-md-8">
+              <label className="form-label" htmlFor="promo-field-1">Promo Name</label>
+              <input id="promo-field-1" className="form-control" value={form.promoName} onChange={(e) => setForm({ ...form, promoName: e.target.value })} required />
+            </div>
+            <div className="col-md-4">
+              <label className="form-label" htmlFor="promo-field-2">Code</label>
+              <input id="promo-field-2" className="form-control" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} />
+            </div>
+            <div className="col-md-4">
+              <label className="form-label" htmlFor="promo-field-3">Discount %</label>
+              <input id="promo-field-3" type="number" min="0" max="100" className="form-control" value={form.discountPercentage} onChange={(e) => setForm({ ...form, discountPercentage: e.target.value })} required />
+            </div>
+            <div className="col-md-4">
+              <label className="form-label" htmlFor="promo-field-4">Start Date</label>
+              <input id="promo-field-4" type="date" className="form-control" value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} required />
+            </div>
+            <div className="col-md-4">
+              <label className="form-label" htmlFor="promo-field-5">End Date</label>
+              <input id="promo-field-5" type="date" className="form-control" value={form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })} required />
+            </div>
+            <div className="col-md-6">
+              <label className="form-label" htmlFor="promo-field-6">Status</label>
+              <select id="promo-field-6" className="form-select" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
+                <option value="active">Active</option>
+                <option value="inactive">Inactive</option>
+              </select>
+            </div>
+            <div className="col-12">
+              <label className="form-label" htmlFor="promo-field-7">Description</label>
+              <input id="promo-field-7" className="form-control" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
             </div>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

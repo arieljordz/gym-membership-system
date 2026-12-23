@@ -129,7 +129,7 @@ export default function Scanner() {
   return (
     <div>
       <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-        <h4 className="fw-bold mb-0">Gym Entry Scanner</h4>
+        <h1 className="page-title mb-0">Gym Entry Scanner</h1>
         {occupancy && (
           <button className="btn btn-outline-secondary btn-sm" onClick={() => setShowPeople((v) => !v)}>
             <i className="bi bi-people-fill me-1" />
@@ -169,7 +169,7 @@ export default function Scanner() {
               <div id={regionId} style={{ width: "100%", minHeight: scanning ? 280 : 0 }} />
               <div className="d-flex gap-2 mt-2">
                 {!scanning ? (
-                  <button className="btn btn-warning" onClick={startCamera}>
+                  <button className="btn btn-primary" onClick={startCamera}>
                     <i className="bi bi-camera-video me-1" /> Start Camera
                   </button>
                 ) : (
@@ -211,7 +211,7 @@ export default function Scanner() {
                         <span className="badge bg-light text-dark">no current membership</span>
                       )}
                     </div>
-                    <button className="btn btn-sm btn-warning" onClick={() => checkInByName(m)}>
+                    <button className="btn btn-sm btn-primary" onClick={() => checkInByName(m)}>
                       Check in / out
                     </button>
                   </div>

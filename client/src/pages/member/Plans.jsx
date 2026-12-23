@@ -2,11 +2,14 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "react-toastify";
 import api, { getErrorMessage } from "../../api/axios.js";
+import { useConfirm } from "../../components/ConfirmProvider.jsx";
 import Loader from "../../components/Loader.jsx";
+import Modal from "../../components/Modal.jsx";
 import { peso, formatDate } from "../../utils/format.js";
 import { PAYMENT_METHODS } from "../../utils/constants.js";
 
 export default function Plans() {
+  const confirm = useConfirm();
   const [loading, setLoading] = useState(true);
   const [plans, setPlans] = useState([]);
   const [promos, setPromos] = useState([]);
@@ -59,7 +62,15 @@ export default function Plans() {
   };
 
   const cancelPending = async () => {
-    if (!pending || !window.confirm(`Cancel your unpaid ${pending.plan?.name || ""} subscription?`)) return;
+    if (!pending) return;
+    const ok = await confirm({
+      title: `Cancel your ${pending.plan?.name || "unpaid"} subscription?`,
+      message: "You haven't paid for it yet. You can choose another plan afterwards.",
+      confirmLabel: "Cancel subscription",
+      cancelLabel: "Keep it",
+      danger: true,
+    });
+    if (!ok) return;
     try {
       await api.patch(`/subscriptions/${pending._id}/cancel`);
       toast.info("Subscription cancelled");
@@ -121,7 +132,7 @@ export default function Plans() {
 
   return (
     <div>
-      <h4 className="fw-bold mb-1">Membership Plans</h4>
+      <h1 className="page-title mb-1">Membership Plans</h1>
       <p className="text-muted">Choose a plan. Active promos are applied automatically.</p>
 
       {coverageEnd && (
@@ -150,7 +161,7 @@ export default function Plans() {
                 haven't paid yet.
               </span>
               <span className="d-flex gap-2">
-                <button className="btn btn-sm btn-warning" onClick={() => openPayment(pending)}>
+                <button className="btn btn-sm btn-primary" onClick={() => openPayment(pending)}>
                   Complete payment
                 </button>
                 <button className="btn btn-sm btn-outline-secondary" onClick={cancelPending}>
@@ -209,7 +220,7 @@ export default function Plans() {
                     ))}
                   </ul>
                   <button
-                    className="btn btn-warning w-100 mt-2"
+                    className="btn btn-primary w-100 mt-2"
                     disabled={subscribingId === plan._id || Boolean(pending)}
                     title={pending ? "Finish or cancel your unpaid subscription first" : undefined}
                     onClick={() => subscribe(plan)}
@@ -224,67 +235,61 @@ export default function Plans() {
       </div>
 
       {showPay && subscription && (
-        <div className="modal d-block" tabIndex="-1" style={{ background: "rgba(0,0,0,.5)" }}>
-          <div className="modal-dialog modal-dialog-centered">
-            <div className="modal-content">
-              <div className="modal-header">
-                <h5 className="modal-title">Complete Your Payment</h5>
-                <button className="btn-close" onClick={() => setShowPay(false)} />
-              </div>
-              <div className="modal-body">
-                <div className="alert alert-light border small mb-3">
-                  <div className="d-flex justify-content-between">
-                    <span>Plan</span>
-                    <strong>{subscription.plan?.name}</strong>
-                  </div>
-                  <div className="d-flex justify-content-between">
-                    <span>Base Price</span>
-                    <span>{peso(subscription.basePrice)}</span>
-                  </div>
-                  <div className="d-flex justify-content-between">
-                    <span>Discount</span>
-                    <span>- {peso(subscription.discountAmount)}</span>
-                  </div>
-                  <hr className="my-1" />
-                  <div className="d-flex justify-content-between fw-bold">
-                    <span>Total Due</span>
-                    <span>{peso(subscription.finalPrice)}</span>
-                  </div>
-                </div>
-
-                <form onSubmit={submitPayment} id="payform">
-                  <div className="mb-2">
-                    <label className="form-label">Payment Method</label>
-                    <select className="form-select" value={pay.method} onChange={(e) => setPay({ ...pay, method: e.target.value })}>
-                      {PAYMENT_METHODS.map((m) => (
-                        <option key={m} value={m}>
-                          {m}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="mb-2">
-                    <label className="form-label">Reference Number</label>
-                    <input className="form-control" value={pay.referenceNumber} onChange={(e) => setPay({ ...pay, referenceNumber: e.target.value })} />
-                  </div>
-                  <div className="mb-2">
-                    <label className="form-label">Proof of Payment (image)</label>
-                    <input type="file" accept="image/*" className="form-control" onChange={(e) => setPay({ ...pay, proof: e.target.files[0] })} required />
-                  </div>
-                </form>
-                <p className="small text-muted mb-0">Send payment to GCash 0917-000-0000, then upload the screenshot.</p>
-              </div>
-              <div className="modal-footer">
-                <button className="btn btn-secondary" onClick={() => setShowPay(false)}>
-                  Cancel
-                </button>
-                <button form="payform" className="btn btn-warning" disabled={submitting}>
-                  {submitting ? "Submitting..." : "Submit Payment"}
-                </button>
-              </div>
+        <Modal
+          title="Complete your payment"
+          onClose={() => setShowPay(false)}
+          onSubmit={submitPayment}
+          footer={
+            <>
+              <button type="button" className="btn btn-outline-secondary" onClick={() => setShowPay(false)}>
+                Cancel
+              </button>
+              <button className="btn btn-primary" disabled={submitting}>
+                {submitting ? "Submitting..." : "Submit payment"}
+              </button>
+            </>
+          }
+        >
+          <div className="alert alert-light border small mb-3">
+            <div className="d-flex justify-content-between">
+              <span>Plan</span>
+              <strong>{subscription.plan?.name}</strong>
+            </div>
+            <div className="d-flex justify-content-between">
+              <span>Base Price</span>
+              <span>{peso(subscription.basePrice)}</span>
+            </div>
+            <div className="d-flex justify-content-between">
+              <span>Discount</span>
+              <span>- {peso(subscription.discountAmount)}</span>
+            </div>
+            <hr className="my-1" />
+            <div className="d-flex justify-content-between fw-bold">
+              <span>Total Due</span>
+              <span>{peso(subscription.finalPrice)}</span>
             </div>
           </div>
-        </div>
+
+          <div className="mb-2">
+            <label className="form-label" htmlFor="pay-field-1">Payment Method</label>
+            <select id="pay-field-1" className="form-select" value={pay.method} onChange={(e) => setPay({ ...pay, method: e.target.value })}>
+              {PAYMENT_METHODS.map((m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="mb-2">
+            <label className="form-label" htmlFor="pay-field-2">Reference Number</label>
+            <input id="pay-field-2" className="form-control" value={pay.referenceNumber} onChange={(e) => setPay({ ...pay, referenceNumber: e.target.value })} />
+          </div>
+          <div className="mb-2">
+            <label className="form-label" htmlFor="pay-field-3">Proof of Payment (image)</label>
+            <input id="pay-field-3" type="file" accept="image/*" className="form-control" onChange={(e) => setPay({ ...pay, proof: e.target.files[0] })} required />
+          </div>
+          <p className="small text-muted mb-0">Send payment to GCash 0917-000-0000, then upload the screenshot.</p>
+        </Modal>
       )}
     </div>
   );

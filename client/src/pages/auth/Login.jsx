@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { toast } from "react-toastify";
 import { loginUser } from "../../features/auth/authSlice.js";
+import { homeFor } from "../../navigation.js";
 
 export default function Login() {
   const dispatch = useDispatch();
@@ -16,9 +17,8 @@ export default function Login() {
     e.preventDefault();
     const res = await dispatch(loginUser(form));
     if (loginUser.fulfilled.match(res)) {
-      const role = res.payload.role;
       toast.success("Welcome back!");
-      navigate(role === "admin" ? "/admin" : role === "staff" ? "/scanner" : "/dashboard");
+      navigate(homeFor(res.payload.role));
     } else {
       toast.error(res.payload || "Login failed");
     }
@@ -32,7 +32,7 @@ export default function Login() {
             <span className="brand-badge mb-2">
               <i className="bi bi-heart-pulse" />
             </span>
-            <h4 className="fw-bold mb-0">Welcome Back</h4>
+            <h1 className="page-title mb-0">Welcome Back</h1>
             <p className="text-muted small">Sign in to your account</p>
           </div>
 
@@ -66,7 +66,7 @@ export default function Login() {
                 Forgot password?
               </Link>
             </div>
-            <button className="btn btn-warning w-100 fw-semibold" disabled={status === "loading"}>
+            <button className="btn btn-primary w-100 fw-semibold" disabled={status === "loading"}>
               {status === "loading" ? "Signing in..." : "Sign In"}
             </button>
           </form>
@@ -74,13 +74,6 @@ export default function Login() {
           <p className="text-center small mt-3 mb-0">
             No account? <Link to="/register">Create one</Link>
           </p>
-
-          <div className="alert alert-light border mt-4 mb-0 small">
-            <strong>Demo accounts</strong>
-            <div>Admin: arieljordz@gmail.com / Admin@12345</div>
-            <div>Member: suenoariel@gmail.com / Member@123</div>
-            <div>Staff: apsueno@gmail.com / Staff@12345</div>
-          </div>
         </div>
       </div>
     </div>

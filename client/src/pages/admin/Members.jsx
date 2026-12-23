@@ -1,11 +1,19 @@
 import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import api, { getErrorMessage } from "../../api/axios.js";
+import { useConfirm } from "../../components/ConfirmProvider.jsx";
 import Loader from "../../components/Loader.jsx";
 import Pagination from "../../components/Pagination.jsx";
 import { formatDate } from "../../utils/format.js";
 
+const ROLE_ACCESS = {
+  member: { label: "a member", access: "They will only see their own membership." },
+  staff: { label: "staff", access: "They will be able to check members in, register members and take payments." },
+  admin: { label: "an admin", access: "They will have full access, including payments, reports and other users." },
+};
+
 export default function Members() {
+  const confirm = useConfirm();
   const [loading, setLoading] = useState(true);
   const [users, setUsers] = useState([]);
   const [meta, setMeta] = useState({ page: 1, pages: 1 });
@@ -39,6 +47,12 @@ export default function Members() {
   };
 
   const setRole = async (u, role) => {
+    const ok = await confirm({
+      title: `Make ${u.firstName} ${u.lastName} ${ROLE_ACCESS[role].label}?`,
+      message: ROLE_ACCESS[role].access,
+      confirmLabel: "Change role",
+    });
+    if (!ok) return;
     try {
       await api.patch(`/users/${u._id}`, { role });
       toast.success("Role updated");
@@ -48,6 +62,15 @@ export default function Members() {
     }
   };
   const toggleStatus = async (u) => {
+    if (u.status === "active") {
+      const ok = await confirm({
+        title: `Disable ${u.firstName} ${u.lastName}?`,
+        message: "They won't be able to sign in until you enable the account again.",
+        confirmLabel: "Disable account",
+        danger: true,
+      });
+      if (!ok) return;
+    }
     try {
       await api.patch(`/users/${u._id}`, { status: u.status === "active" ? "disabled" : "active" });
       load();
@@ -56,7 +79,13 @@ export default function Members() {
     }
   };
   const remove = async (u) => {
-    if (!window.confirm(`Delete ${u.firstName} ${u.lastName}?`)) return;
+    const ok = await confirm({
+      title: `Delete ${u.firstName} ${u.lastName}?`,
+      message: "This can't be undone. To block access but keep the account, disable it instead.",
+      confirmLabel: "Delete account",
+      danger: true,
+    });
+    if (!ok) return;
     try {
       await api.delete(`/users/${u._id}`);
       toast.success("User deleted");
@@ -68,7 +97,7 @@ export default function Members() {
 
   return (
     <div>
-      <h4 className="fw-bold mb-3">Members & Users</h4>
+      <h1 className="page-title mb-3">Members & Users</h1>
 
       <form className="row g-2 mb-3" onSubmit={applyFilters}>
         <div className="col-md-4">
@@ -90,7 +119,7 @@ export default function Members() {
           </select>
         </div>
         <div className="col-md-2 d-grid">
-          <button className="btn btn-warning">Filter</button>
+          <button className="btn btn-primary">Filter</button>
         </div>
       </form>
 
@@ -118,7 +147,7 @@ export default function Members() {
                     </td>
                     <td>{u.email}</td>
                     <td style={{ width: 130 }}>
-                      <select className="form-select form-select-sm" value={u.role} onChange={(e) => setRole(u, e.target.value)}>
+                      <select className="form-select form-select-sm" aria-label={`Role of ${u.firstName} ${u.lastName}`} value={u.role} onChange={(e) => setRole(u, e.target.value)}>
                         <option value="member">member</option>
                         <option value="staff">staff</option>
                         <option value="admin">admin</option>
@@ -132,7 +161,7 @@ export default function Members() {
                       <button className="btn btn-sm btn-outline-secondary me-1" onClick={() => toggleStatus(u)}>
                         {u.status === "active" ? "Disable" : "Enable"}
                       </button>
-                      <button className="btn btn-sm btn-outline-danger" onClick={() => remove(u)}>
+                      <button className="btn btn-sm btn-outline-danger" onClick={() => remove(u)} aria-label={`Delete ${u.firstName} ${u.lastName}`}>
                         <i className="bi bi-trash" />
                       </button>
                     </td>

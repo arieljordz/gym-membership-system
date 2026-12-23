@@ -34,7 +34,7 @@ export default function Reports() {
 
   return (
     <div>
-      <h4 className="fw-bold mb-3">Reports</h4>
+      <h1 className="page-title mb-3">Reports</h1>
 
       <div className="card border-0 shadow-sm mb-4">
         <div className="card-body row g-3 align-items-end">

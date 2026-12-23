@@ -1,12 +1,15 @@
 import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import api, { getErrorMessage } from "../../api/axios.js";
+import { useConfirm } from "../../components/ConfirmProvider.jsx";
 import Loader from "../../components/Loader.jsx";
+import Modal from "../../components/Modal.jsx";
 import Pagination from "../../components/Pagination.jsx";
 import { downloadFile } from "../../utils/download.js";
 import { peso, formatDateTime, titleCase } from "../../utils/format.js";
 
 export default function AdminPayments() {
+  const confirm = useConfirm();
   const [loading, setLoading] = useState(true);
   const [payments, setPayments] = useState([]);
   const [meta, setMeta] = useState({ page: 1, pages: 1 });
@@ -42,10 +45,16 @@ export default function AdminPayments() {
     }
   };
   const reject = async (p) => {
-    const reason = window.prompt("Reason for rejection?", "Invalid proof of payment");
-    if (reason === null) return;
+    const answer = await confirm({
+      title: "Reject this payment?",
+      message: `${peso(p.amount)} from ${p.member?.firstName || "this member"} ${p.member?.lastName || ""}`.trim(),
+      confirmLabel: "Reject payment",
+      danger: true,
+      fields: [{ name: "reason", label: "Reason", defaultValue: "Invalid proof of payment", maxLength: 200 }],
+    });
+    if (!answer) return;
     try {
-      await api.patch(`/payments/${p._id}/reject`, { reason });
+      await api.patch(`/payments/${p._id}/reject`, { reason: answer.reason });
       toast.info("Payment rejected");
       load();
     } catch (err) {
@@ -73,10 +82,10 @@ export default function AdminPayments() {
   return (
     <div>
       <div className="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-        <h4 className="fw-bold mb-0">Payments</h4>
-        <div className="btn-group">
+        <h1 className="page-title mb-0">Payments</h1>
+        <div className="btn-group filter-tabs">
           {["pending", "approved", "rejected", ""].map((s) => (
-            <button key={s || "all"} className={`btn btn-sm ${status === s ? "btn-warning" : "btn-outline-secondary"}`} onClick={() => { setPage(1); setStatus(s); }}>
+            <button key={s || "all"} className={`btn btn-sm ${status === s ? "btn-primary" : "btn-outline-secondary"}`} onClick={() => { setPage(1); setStatus(s); }}>
               {s ? titleCase(s) : "All"}
             </button>
           ))}
@@ -161,19 +170,9 @@ export default function AdminPayments() {
       <Pagination page={meta.page} pages={meta.pages} onChange={setPage} />
 
       {proof && (
-        <div className="modal d-block" tabIndex="-1" style={{ background: "rgba(0,0,0,.7)" }} onClick={closeProof}>
-          <div className="modal-dialog modal-dialog-centered modal-lg">
-            <div className="modal-content">
-              <div className="modal-header">
-                <h5 className="modal-title">Proof of Payment</h5>
-                <button type="button" className="btn-close" onClick={closeProof} />
-              </div>
-              <div className="modal-body text-center">
-                <img src={proof} alt="proof" className="img-fluid rounded" />
-              </div>
-            </div>
-          </div>
-        </div>
+        <Modal title="Proof of payment" size="lg" onClose={closeProof}>
+          <img src={proof} alt="Uploaded proof of payment" className="img-fluid rounded d-block mx-auto" />
+        </Modal>
       )}
     </div>
   );

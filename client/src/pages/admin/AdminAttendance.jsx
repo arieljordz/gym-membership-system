@@ -60,7 +60,7 @@ export default function AdminAttendance() {
   return (
     <div>
       <div className="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-        <h4 className="fw-bold mb-0">Attendance Logs</h4>
+        <h1 className="page-title mb-0">Attendance Logs</h1>
         <div>
           <button className="btn btn-sm btn-outline-success me-2" onClick={() => exportAs("excel")}>
             <i className="bi bi-file-earmark-excel me-1" /> Excel
@@ -89,7 +89,7 @@ export default function AdminAttendance() {
           <input type="date" className="form-control" value={filters.dateTo} onChange={(e) => setFilters({ ...filters, dateTo: e.target.value })} />
         </div>
         <div className="col-md-3 d-grid">
-          <button className="btn btn-warning">Filter</button>
+          <button className="btn btn-primary">Filter</button>
         </div>
       </form>
 

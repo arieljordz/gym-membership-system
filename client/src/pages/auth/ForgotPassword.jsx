@@ -26,7 +26,7 @@ export default function ForgotPassword() {
     <div className="auth-wrapper">
       <div className="auth-card card shadow-lg border-0">
         <div className="card-body p-4 p-md-5">
-          <h4 className="fw-bold">Forgot Password</h4>
+          <h1 className="page-title">Forgot Password</h1>
           <p className="text-muted small">Enter your email and we will send a reset link.</p>
           {sent ? (
             <div className="alert alert-success small">
@@ -45,7 +45,7 @@ export default function ForgotPassword() {
                   required
                 />
               </div>
-              <button className="btn btn-warning w-100" disabled={loading}>
+              <button className="btn btn-primary w-100" disabled={loading}>
                 {loading ? "Sending..." : "Send Reset Link"}
               </button>
             </form>

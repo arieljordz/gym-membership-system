@@ -1,12 +1,15 @@
 import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import api, { getErrorMessage } from "../../api/axios.js";
+import { useConfirm } from "../../components/ConfirmProvider.jsx";
 import Loader from "../../components/Loader.jsx";
+import Modal from "../../components/Modal.jsx";
 import { peso } from "../../utils/format.js";
 
 const empty = { name: "", type: "monthly", durationDays: 30, price: 0, description: "", features: "", isActive: true };
 
 export default function ManagePlans() {
+  const confirm = useConfirm();
   const [loading, setLoading] = useState(true);
   const [plans, setPlans] = useState([]);
   const [show, setShow] = useState(false);
@@ -56,7 +59,13 @@ export default function ManagePlans() {
     load();
   };
   const remove = async (p) => {
-    if (!window.confirm(`Delete plan "${p.name}"?`)) return;
+    const ok = await confirm({
+      title: `Delete "${p.name}"?`,
+      message: "This can't be undone. To stop offering it but keep it, deactivate it instead.",
+      confirmLabel: "Delete plan",
+      danger: true,
+    });
+    if (!ok) return;
     try {
       await api.delete(`/plans/${p._id}`);
       toast.success("Plan deleted");
@@ -71,8 +80,8 @@ export default function ManagePlans() {
   return (
     <div>
       <div className="d-flex justify-content-between align-items-center mb-3">
-        <h4 className="fw-bold mb-0">Membership Plans</h4>
-        <button className="btn btn-warning" onClick={openCreate}>
+        <h1 className="page-title mb-0">Membership Plans</h1>
+        <button className="btn btn-primary" onClick={openCreate}>
           <i className="bi bi-plus-lg me-1" /> Add Plan
         </button>
       </div>
@@ -106,13 +115,13 @@ export default function ManagePlans() {
                     </span>
                   </td>
                   <td className="text-end">
-                    <button className="btn btn-sm btn-outline-secondary me-1" onClick={() => toggle(p)} title="Toggle">
+                    <button className="btn btn-sm btn-outline-secondary me-1" onClick={() => toggle(p)} aria-label={`${p.isActive ? "Deactivate" : "Activate"} ${p.name}`}>
                       <i className={`bi ${p.isActive ? "bi-toggle-on" : "bi-toggle-off"}`} />
                     </button>
-                    <button className="btn btn-sm btn-outline-primary me-1" onClick={() => openEdit(p)}>
+                    <button className="btn btn-sm btn-outline-secondary me-1" onClick={() => openEdit(p)} aria-label={`Edit ${p.name}`}>
                       <i className="bi bi-pencil" />
                     </button>
-                    <button className="btn btn-sm btn-outline-danger" onClick={() => remove(p)}>
+                    <button className="btn btn-sm btn-outline-danger" onClick={() => remove(p)} aria-label={`Delete ${p.name}`}>
                       <i className="bi bi-trash" />
                     </button>
                   </td>
@@ -124,55 +133,51 @@ export default function ManagePlans() {
       </div>
 
       {show && (
-        <div className="modal d-block" tabIndex="-1" style={{ background: "rgba(0,0,0,.5)" }}>
-          <div className="modal-dialog modal-dialog-centered">
-            <div className="modal-content">
-              <form onSubmit={save}>
-                <div className="modal-header">
-                  <h5 className="modal-title">{editing ? "Edit Plan" : "Add Plan"}</h5>
-                  <button type="button" className="btn-close" onClick={() => setShow(false)} />
-                </div>
-                <div className="modal-body row g-3">
-                  <div className="col-12">
-                    <label className="form-label">Name</label>
-                    <input className="form-control" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
-                  </div>
-                  <div className="col-md-6">
-                    <label className="form-label">Type</label>
-                    <select className="form-select" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>
-                      <option value="daily">Daily</option>
-                      <option value="weekly">Weekly</option>
-                      <option value="monthly">Monthly</option>
-                      <option value="custom">Custom</option>
-                    </select>
-                  </div>
-                  <div className="col-md-3">
-                    <label className="form-label">Days</label>
-                    <input type="number" min="1" className="form-control" value={form.durationDays} onChange={(e) => setForm({ ...form, durationDays: e.target.value })} required />
-                  </div>
-                  <div className="col-md-3">
-                    <label className="form-label">Price</label>
-                    <input type="number" min="0" step="0.01" className="form-control" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} required />
-                  </div>
-                  <div className="col-12">
-                    <label className="form-label">Description</label>
-                    <input className="form-control" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
-                  </div>
-                  <div className="col-12">
-                    <label className="form-label">Features (comma-separated)</label>
-                    <input className="form-control" value={form.features} onChange={(e) => setForm({ ...form, features: e.target.value })} />
-                  </div>
-                </div>
-                <div className="modal-footer">
-                  <button type="button" className="btn btn-secondary" onClick={() => setShow(false)}>
-                    Cancel
-                  </button>
-                  <button className="btn btn-warning">{editing ? "Save Changes" : "Create Plan"}</button>
-                </div>
-              </form>
+        <Modal
+          title={editing ? "Edit plan" : "Add plan"}
+          onClose={() => setShow(false)}
+          onSubmit={save}
+          footer={
+            <>
+              <button type="button" className="btn btn-outline-secondary" onClick={() => setShow(false)}>
+                Cancel
+              </button>
+              <button className="btn btn-primary">{editing ? "Save changes" : "Create plan"}</button>
+            </>
+          }
+        >
+          <div className="row g-3">
+            <div className="col-12">
+              <label className="form-label" htmlFor="plan-field-1">Name</label>
+              <input id="plan-field-1" className="form-control" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
+            </div>
+            <div className="col-md-6">
+              <label className="form-label" htmlFor="plan-field-2">Type</label>
+              <select id="plan-field-2" className="form-select" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>
+                <option value="daily">Daily</option>
+                <option value="weekly">Weekly</option>
+                <option value="monthly">Monthly</option>
+                <option value="custom">Custom</option>
+              </select>
+            </div>
+            <div className="col-md-3">
+              <label className="form-label" htmlFor="plan-field-3">Days</label>
+              <input id="plan-field-3" type="number" min="1" className="form-control" value={form.durationDays} onChange={(e) => setForm({ ...form, durationDays: e.target.value })} required />
+            </div>
+            <div className="col-md-3">
+              <label className="form-label" htmlFor="plan-field-4">Price</label>
+              <input id="plan-field-4" type="number" min="0" step="0.01" className="form-control" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} required />
+            </div>
+            <div className="col-12">
+              <label className="form-label" htmlFor="plan-field-5">Description</label>
+              <input id="plan-field-5" className="form-control" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+            </div>
+            <div className="col-12">
+              <label className="form-label" htmlFor="plan-field-6">Features (comma-separated)</label>
+              <input id="plan-field-6" className="form-control" value={form.features} onChange={(e) => setForm({ ...form, features: e.target.value })} />
             </div>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

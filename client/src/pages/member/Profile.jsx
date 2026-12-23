@@ -50,7 +50,7 @@ export default function Profile() {
 
   return (
     <div>
-      <h4 className="fw-bold mb-3">Profile Settings</h4>
+      <h1 className="page-title mb-3">Profile Settings</h1>
       <div className="row g-4">
         <div className="col-lg-7">
           <div className="card border-0 shadow-sm">
@@ -90,7 +90,7 @@ export default function Profile() {
                   <input className="form-control" value={user.email} disabled />
                 </div>
                 <div className="col-12">
-                  <button className="btn btn-warning" disabled={saving}>
+                  <button className="btn btn-primary" disabled={saving}>
                     {saving ? "Saving..." : "Save Changes"}
                   </button>
                 </div>
@@ -125,7 +125,7 @@ export default function Profile() {
                     minLength={8}
                   />
                 </div>
-                <button className="btn btn-outline-warning w-100">Update Password</button>
+                <button className="btn btn-outline-secondary w-100">Update Password</button>
               </form>
             </div>
           </div>

@@ -37,7 +37,7 @@ export default function MemberDashboard() {
 
   return (
     <div>
-      <h4 className="fw-bold mb-1">Hi, {user?.firstName} ! </h4>
+      <h1 className="page-title mb-1">Hi, {user?.firstName} ! </h1>
       <p className="text-muted">Here is your membership overview.</p>
 
       {sub && !frozen && daysLeft(coverageEnd) <= 7 && (
@@ -47,7 +47,7 @@ export default function MemberDashboard() {
             Your membership ends in <strong>{daysLeft(coverageEnd)} day(s)</strong>. Renew now and the new plan starts
             right when this one ends.
           </span>
-          <Link to={`/plans?plan=${sub.plan?._id || ""}`} className="btn btn-sm btn-warning">
+          <Link to={`/plans?plan=${sub.plan?._id || ""}`} className="btn btn-sm btn-primary">
             Renew now
           </Link>
         </div>
@@ -87,7 +87,7 @@ export default function MemberDashboard() {
                 <i className="bi bi-qr-code display-4 text-muted" />
                 <h6 className="mt-3">No active membership</h6>
                 <p className="text-muted small">Subscribe to a plan to get your QR pass.</p>
-                <Link to="/plans" className="btn btn-warning">
+                <Link to="/plans" className="btn btn-primary">
                   Browse Plans
                 </Link>
               </div>

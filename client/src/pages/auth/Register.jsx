@@ -69,7 +69,7 @@ export default function Register() {
             <span className="brand-badge mb-2">
               <i className="bi bi-person-plus" />
             </span>
-            <h4 className="fw-bold mb-0">Create Your Account</h4>
+            <h1 className="page-title mb-0">Create Your Account</h1>
             <p className="text-muted small">Join FitZone Gym today</p>
           </div>
 
@@ -118,7 +118,7 @@ export default function Register() {
               </div>
             </div>
 
-            <button className="btn btn-warning w-100 fw-semibold mt-4" disabled={loading}>
+            <button className="btn btn-primary w-100 fw-semibold mt-4" disabled={loading}>
               {loading ? "Creating account..." : "Register"}
             </button>
           </form>

@@ -1,5 +1,6 @@
 import { Link, Navigate } from "react-router-dom";
 import { useSelector } from "react-redux";
+import { homeFor } from "../navigation.js";
 import InstallAppButton from "../components/InstallAppButton.jsx";
 
 const features = [
@@ -12,8 +13,7 @@ const features = [
 export default function Landing() {
   const user = useSelector((s) => s.auth.user);
   if (user) {
-    const to = user.role === "admin" ? "/admin" : user.role === "staff" ? "/scanner" : "/dashboard";
-    return <Navigate to={to} replace />;
+    return <Navigate to={homeFor(user.role)} replace />;
   }
 
   return (
@@ -24,14 +24,14 @@ export default function Landing() {
             <span className="brand-badge">
               <i className="bi bi-heart-pulse" />
             </span>
-            <h4 className="mb-0 fw-bold">FitZone Gym</h4>
+            <span className="brand-name">FitZone Gym</span>
           </div>
           <div className="d-flex gap-2">
             <InstallAppButton className="btn btn-outline-light btn-sm" />
             <Link to="/login" className="btn btn-outline-light btn-sm">
               Login
             </Link>
-            <Link to="/register" className="btn btn-warning btn-sm">
+            <Link to="/register" className="btn btn-primary btn-sm">
               Join Now
             </Link>
           </div>
@@ -45,7 +45,7 @@ export default function Landing() {
               gym membership information system.
             </p>
             <div className="d-flex gap-2">
-              <Link to="/register" className="btn btn-warning btn-lg">
+              <Link to="/register" className="btn btn-primary btn-lg">
                 Get Started
               </Link>
               <Link to="/login" className="btn btn-outline-light btn-lg">
