@@ -8,6 +8,7 @@ import { discountFor } from "../utils/promos.js";
 import Modal from "./Modal.jsx";
 
 const STEPS = ["review", "pay", "proof"];
+const NEXT_ICON = { review: "bi-arrow-right", pay: "bi-check-lg", proof: "bi-send", done: "bi-check-lg" };
 const TITLES = {
   review: "Review your plan",
   pay: "Send your payment",
@@ -169,10 +170,12 @@ export default function PaymentFlow({ plan, promo, coverageEnd, subscription: un
         <>
           {step === "proof" && (
             <button type="button" className="btn btn-outline-secondary" onClick={back} disabled={busy}>
+              <i className="bi bi-arrow-left me-2" aria-hidden="true" />
               Back
             </button>
           )}
           <button className="btn btn-primary flex-grow-1" disabled={busy}>
+            <i className={`bi ${NEXT_ICON[step]} me-2`} aria-hidden="true" />
             {nextLabel}
           </button>
         </>

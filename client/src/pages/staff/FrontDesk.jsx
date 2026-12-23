@@ -75,6 +75,7 @@ function NewMemberForm({ onRegistered }) {
       </div>
       <div className="col-12">
         <button className="btn btn-primary w-100" disabled={busy}>
+          <i className="bi bi-person-plus me-2" aria-hidden="true" />
           {busy ? "Registering..." : "Register member"}
         </button>
       </div>
@@ -92,6 +93,7 @@ function MemberStep({ member, onChange }) {
         <div className="d-flex justify-content-between align-items-start gap-2">
           <h2 className="h4 mb-2">1. Member</h2>
           <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => onChange(null)}>
+            <i className="bi bi-arrow-left-right me-1" aria-hidden="true" />
             Change
           </button>
         </div>
@@ -117,9 +119,11 @@ function MemberStep({ member, onChange }) {
       <h2 className="h4 mb-3">1. Member</h2>
       <div className="segmented mb-3" role="group" aria-label="Member type">
         <button type="button" aria-pressed={!adding} onClick={() => setAdding(false)}>
+          <i className="bi bi-search me-2" aria-hidden="true" />
           Find member
         </button>
         <button type="button" aria-pressed={adding} onClick={() => setAdding(true)}>
+          <i className="bi bi-person-plus me-2" aria-hidden="true" />
           New member
         </button>
       </div>
@@ -135,6 +139,7 @@ function MemberStep({ member, onChange }) {
               disabled={m.status === "disabled"}
               aria-label={`Select ${m.firstName} ${m.lastName}`}
             >
+              <i className="bi bi-check-lg me-1" aria-hidden="true" />
               Select
             </button>
           )}
@@ -200,6 +205,7 @@ function SaleDone({ sale, onNew }) {
         </p>
         <div className="d-flex flex-wrap gap-2">
           <button type="button" className="btn btn-primary flex-fill" onClick={onNew}>
+            <i className="bi bi-plus-lg me-2" aria-hidden="true" />
             New sale
           </button>
           <button type="button" className="btn btn-outline-secondary flex-fill" onClick={receipt} disabled={busy}>
@@ -369,6 +375,7 @@ export default function FrontDesk() {
               )}
 
               <button className="btn btn-primary btn-lg w-100" disabled={!member || !plan || badCode || busy}>
+                <i className="bi bi-cash-coin me-2" aria-hidden="true" />
                 {busy ? "Recording..." : "Record payment and activate"}
               </button>
               {(!member || !plan) && (

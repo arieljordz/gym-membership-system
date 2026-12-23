@@ -34,6 +34,7 @@ function MembershipCard({ subscription, coverageEnd, pending }) {
         </p>
         {!pending && (
           <Link to="/plans" className="btn btn-primary btn-lg mt-4">
+            <i className="bi bi-card-checklist me-2" aria-hidden="true" />
             See plans
           </Link>
         )}
@@ -90,6 +91,7 @@ export default function MemberDashboard() {
               </div>
               <div className="notice-actions">
                 <Link to={`/plans?plan=${sub.plan?._id || ""}`} className="btn btn-sm btn-primary">
+                  <i className="bi bi-arrow-repeat me-1" aria-hidden="true" />
                   Renew
                 </Link>
               </div>
@@ -97,6 +99,7 @@ export default function MemberDashboard() {
           )}
           <PendingNotice pending={pending}>
             <Link to="/plans" className="btn btn-sm btn-primary">
+              <i className={`bi ${pending?.status === "rejected" ? "bi-send" : "bi-credit-card"} me-1`} aria-hidden="true" />
               {pending?.status === "rejected" ? "Send proof" : "Finish payment"}
             </Link>
           </PendingNotice>

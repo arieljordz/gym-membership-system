@@ -160,6 +160,7 @@ export default function Register() {
         </details>
 
         <button className="btn btn-primary btn-lg w-100 mt-4" disabled={busy}>
+          <i className="bi bi-person-plus me-2" aria-hidden="true" />
           {busy ? "Creating your account..." : "Create account"}
         </button>
       </form>

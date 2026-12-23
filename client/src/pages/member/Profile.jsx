@@ -133,6 +133,7 @@ export default function Profile() {
                 </div>
               </div>
               <button className="btn btn-primary mt-4" disabled={saving}>
+                <i className="bi bi-check-lg me-2" aria-hidden="true" />
                 {saving ? "Saving..." : "Save changes"}
               </button>
             </div>
@@ -166,6 +167,7 @@ export default function Profile() {
                 </div>
               </div>
               <button className="btn btn-outline-secondary" disabled={changing}>
+                <i className="bi bi-key me-2" aria-hidden="true" />
                 {changing ? "Updating..." : "Update password"}
               </button>
             </div>

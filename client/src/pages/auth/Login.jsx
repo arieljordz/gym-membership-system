@@ -71,6 +71,7 @@ export default function Login() {
           autoComplete="current-password"
         />
         <button className="btn btn-primary btn-lg w-100" disabled={busy}>
+          <i className="bi bi-box-arrow-in-right me-2" aria-hidden="true" />
           {busy ? "Signing in..." : "Sign in"}
         </button>
         <Link to="/forgot-password" className="text-center auth-link">
@@ -101,6 +102,7 @@ export default function Login() {
                   disabled={busy}
                   aria-label={`Sign in as ${role}`}
                 >
+                  <i className="bi bi-box-arrow-in-right me-2" aria-hidden="true" />
                   Sign in
                 </button>
               </li>

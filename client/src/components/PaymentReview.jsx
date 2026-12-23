@@ -91,6 +91,7 @@ export default function PaymentReview({ payment, onClose, onReviewed, onStale })
       title: "Reject this payment?",
       message: `${peso(payment.amount)} from ${name}. They'll see your reason and can send a new proof.`,
       confirmLabel: "Reject payment",
+      confirmIcon: "bi-x-lg",
       danger: true,
       fields: [{ name: "reason", label: "Reason", defaultValue: "Invalid proof of payment", maxLength: 200, required: true }],
     });
@@ -123,9 +124,11 @@ export default function PaymentReview({ payment, onClose, onReviewed, onStale })
     footer = (
       <>
         <button type="button" className="btn btn-outline-danger" onClick={reject} disabled={Boolean(busy)}>
+          <i className="bi bi-x-lg me-2" aria-hidden="true" />
           Reject
         </button>
         <button type="button" className="btn btn-primary" onClick={approve} disabled={Boolean(busy)}>
+          <i className="bi bi-check-lg me-2" aria-hidden="true" />
           {busy === "approve" ? "Approving..." : "Approve"}
         </button>
       </>

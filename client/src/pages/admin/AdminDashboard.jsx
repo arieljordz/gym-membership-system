@@ -29,6 +29,7 @@ function Attention({ pendingPayments, insights }) {
       detail: "Memberships start once you approve.",
       to: "/admin/payments",
       action: "Review",
+      icon: "bi-clipboard-check",
     },
     {
       count: insights.expiringUnrenewed,
@@ -36,6 +37,7 @@ function Attention({ pendingPayments, insights }) {
       detail: "Not renewed yet. They get reminder emails.",
       to: "/admin/subscriptions?show=expiring",
       action: "See who",
+      icon: "bi-people",
     },
     {
       count: insights.atRiskCount,
@@ -43,6 +45,7 @@ function Attention({ pendingPayments, insights }) {
       detail: `No visit in ${insights.atRiskDays} days or more.`,
       to: "/admin/insights",
       action: "See who",
+      icon: "bi-people",
     },
   ].filter((i) => i.count > 0);
 
@@ -64,6 +67,7 @@ function Attention({ pendingPayments, insights }) {
                   <div className="small text-muted">{i.detail}</div>
                 </div>
                 <Link to={i.to} className="btn btn-sm btn-outline-secondary flex-shrink-0" aria-label={`${i.action}: ${i.title}`}>
+                  <i className={`bi ${i.icon} me-1`} aria-hidden="true" />
                   {i.action}
                 </Link>
               </li>

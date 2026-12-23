@@ -185,6 +185,7 @@ export default function Scanner() {
                     <p>The camera stays on between members.</p>
                   )}
                   <button type="button" className="btn btn-primary btn-lg" onClick={startCamera}>
+                    <i className={`bi ${camera.status === "failed" ? "bi-arrow-clockwise" : "bi-camera-video"} me-2`} aria-hidden="true" />
                     {camera.status === "failed" ? "Try again" : "Start scanning"}
                   </button>
                 </div>
@@ -224,7 +225,10 @@ export default function Scanner() {
                     onChange={(e) => setTyped(e.target.value)}
                     autoComplete="off"
                   />
-                  <button className="btn btn-outline-secondary">Check</button>
+                  <button className="btn btn-outline-secondary">
+                    <i className="bi bi-check-lg me-2" aria-hidden="true" />
+                    Check
+                  </button>
                 </div>
               </form>
             </details>
@@ -247,6 +251,7 @@ export default function Scanner() {
                     disabled={checkingIn !== null}
                     aria-label={`Check in or out ${m.firstName} ${m.lastName}`}
                   >
+                    <i className="bi bi-person-check me-1" aria-hidden="true" />
                     {checkingIn === m._id ? "Checking..." : "Check in / out"}
                   </button>
                 )}

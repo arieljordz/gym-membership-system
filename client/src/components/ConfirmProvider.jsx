@@ -5,11 +5,11 @@ const ConfirmContext = createContext(null);
 
 /**
  * const confirm = useConfirm();
- * const answer = await confirm({ title, message, confirmLabel, danger, fields });
+ * const answer = await confirm({ title, message, confirmLabel, confirmIcon, danger, fields });
  *
  * Resolves to null when dismissed, otherwise to an object with the value of
  * each field ({} when there are none). Fields: { name, label, help, ...input
- * attributes }.
+ * attributes }. cancelLabel and cancelIcon change the other button.
  */
 export const useConfirm = () => useContext(ConfirmContext);
 
@@ -47,9 +47,11 @@ export default function ConfirmProvider({ children }) {
                 onClick={() => finish(null)}
                 data-autofocus={fields.length ? undefined : ""}
               >
+                <i className={`bi ${request.cancelIcon || "bi-x-lg"} me-2`} aria-hidden="true" />
                 {request.cancelLabel || "Cancel"}
               </button>
               <button className={`btn ${request.danger ? "btn-danger" : "btn-primary"}`}>
+                <i className={`bi ${request.confirmIcon || "bi-check-lg"} me-2`} aria-hidden="true" />
                 {request.confirmLabel || "Confirm"}
               </button>
             </>

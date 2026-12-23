@@ -34,6 +34,7 @@ export default function VerifyEmail() {
           <>
             <p>Thanks. Your account is all set.</p>
             <Link to="/login" className="btn btn-primary w-100">
+              <i className="bi bi-arrow-right me-2" aria-hidden="true" />
               Continue
             </Link>
           </>
@@ -42,6 +43,7 @@ export default function VerifyEmail() {
           <>
             <p>{state.message}</p>
             <Link to="/login" className="btn btn-outline-secondary w-100">
+              <i className="bi bi-arrow-left me-2" aria-hidden="true" />
               Back to sign in
             </Link>
           </>

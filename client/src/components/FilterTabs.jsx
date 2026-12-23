@@ -1,8 +1,8 @@
-/** options: [[value, label]] */
+/** options: [[value, label, icon]] */
 export default function FilterTabs({ label, options, value, onChange }) {
   return (
     <div className="btn-group filter-tabs" role="group" aria-label={label}>
-      {options.map(([v, text]) => (
+      {options.map(([v, text, icon]) => (
         <button
           key={v || "all"}
           type="button"
@@ -10,6 +10,7 @@ export default function FilterTabs({ label, options, value, onChange }) {
           aria-pressed={value === v}
           onClick={() => onChange(v)}
         >
+          <i className={`bi ${icon} me-1`} aria-hidden="true" />
           {text}
         </button>
       ))}

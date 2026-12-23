@@ -61,9 +61,11 @@ function PlanForm({ plan, onClose, onSaved }) {
       footer={
         <>
           <button type="button" className="btn btn-outline-secondary" onClick={onClose}>
+            <i className="bi bi-x-lg me-2" aria-hidden="true" />
             Cancel
           </button>
           <button className="btn btn-primary" disabled={busy}>
+            <i className={`bi ${plan ? "bi-check-lg" : "bi-plus-lg"} me-2`} aria-hidden="true" />
             {busy ? "Saving..." : plan ? "Save changes" : "Add plan"}
           </button>
         </>
@@ -147,6 +149,7 @@ export default function ManagePlans() {
       title: `Delete "${p.name}"?`,
       message: "This can't be undone. To stop offering it but keep it, switch it off instead.",
       confirmLabel: "Delete plan",
+      confirmIcon: "bi-trash",
       danger: true,
     });
     if (!ok) return;

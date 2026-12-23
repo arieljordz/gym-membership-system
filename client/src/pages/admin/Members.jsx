@@ -9,9 +9,9 @@ import usePagedList from "../../hooks/usePagedList.js";
 import { formatDate, fullName, titleCase } from "../../utils/format.js";
 
 const ROLES = {
-  member: { label: "a member", access: "They will only see their own membership." },
-  staff: { label: "staff", access: "They will be able to check members in, register members and take payments." },
-  admin: { label: "an admin", access: "They will have full access, including payments, reports and other users." },
+  member: { label: "a member", icon: "bi-person", access: "They will only see their own membership." },
+  staff: { label: "staff", icon: "bi-person-badge", access: "They will be able to check members in, register members and take payments." },
+  admin: { label: "an admin", icon: "bi-shield-lock", access: "They will have full access, including payments, reports and other users." },
 };
 
 const Status = ({ user }) => (
@@ -42,7 +42,7 @@ function ManageUser({ user, onClose, onSaved }) {
 
   const setRole = (role) =>
     run(
-      { title: `Make ${name} ${ROLES[role].label}?`, message: ROLES[role].access, confirmLabel: "Change role" },
+      { title: `Make ${name} ${ROLES[role].label}?`, message: ROLES[role].access, confirmLabel: "Change role", confirmIcon: "bi-person-gear" },
       patch({ role }),
       "Role updated"
     );
@@ -52,6 +52,7 @@ function ManageUser({ user, onClose, onSaved }) {
         title: `Disable ${name}?`,
         message: "They won't be able to sign in until you enable the account again.",
         confirmLabel: "Disable account",
+        confirmIcon: "bi-person-slash",
         danger: true,
       },
       patch({ status: "disabled" }),
@@ -64,6 +65,7 @@ function ManageUser({ user, onClose, onSaved }) {
         title: `Delete ${name}?`,
         message: "This can't be undone. To block access but keep the account, disable it instead.",
         confirmLabel: "Delete account",
+        confirmIcon: "bi-trash",
         danger: true,
       },
       () => api.delete(`/users/${user._id}`),
@@ -83,6 +85,7 @@ function ManageUser({ user, onClose, onSaved }) {
       <div className="segmented" role="group" aria-label="Role">
         {Object.keys(ROLES).map((r) => (
           <button key={r} type="button" aria-pressed={user.role === r} onClick={() => r !== user.role && setRole(r)} disabled={busy}>
+            <i className={`bi ${ROLES[r].icon} me-1`} aria-hidden="true" />
             {titleCase(r)}
           </button>
         ))}
@@ -92,14 +95,17 @@ function ManageUser({ user, onClose, onSaved }) {
       <div className="d-grid gap-2">
         {user.status === "active" ? (
           <button type="button" className="btn btn-outline-secondary" onClick={disable} disabled={busy}>
+            <i className="bi bi-person-slash me-2" aria-hidden="true" />
             Disable account
           </button>
         ) : (
           <button type="button" className="btn btn-outline-success" onClick={enable} disabled={busy}>
+            <i className="bi bi-person-check me-2" aria-hidden="true" />
             Enable account
           </button>
         )}
         <button type="button" className="btn btn-outline-danger" onClick={remove} disabled={busy}>
+          <i className="bi bi-trash me-2" aria-hidden="true" />
           Delete account
         </button>
       </div>
@@ -126,6 +132,7 @@ export default function Members() {
       <span className="text-muted">You</span>
     ) : (
       <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => setOpen(u)} aria-label={`Manage ${fullName(u)}`}>
+        <i className="bi bi-person-gear me-1" aria-hidden="true" />
         Manage
       </button>
     );

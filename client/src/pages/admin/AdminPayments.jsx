@@ -7,10 +7,10 @@ import { METHOD_LABEL, STATUS_BADGE } from "../../utils/constants.js";
 import { formatDate, fullName, peso, titleCase } from "../../utils/format.js";
 
 const TABS = [
-  ["pending", "To review"],
-  ["approved", "Approved"],
-  ["rejected", "Rejected"],
-  ["", "All"],
+  ["pending", "To review", "bi-hourglass-split"],
+  ["approved", "Approved", "bi-check-circle"],
+  ["rejected", "Rejected", "bi-x-circle"],
+  ["", "All", "bi-list-ul"],
 ];
 const planName = (p) => p.subscription?.plan?.name || "-";
 const method = (p) => METHOD_LABEL[p.method] || titleCase(p.method);
@@ -40,6 +40,7 @@ export default function AdminPayments() {
       onClick={() => setOpen(p)}
       aria-label={`${p.status === "pending" ? "Review" : "View"} payment from ${nameOf(p)}`}
     >
+      <i className={`bi ${p.status === "pending" ? "bi-clipboard-check" : "bi-eye"} me-1`} aria-hidden="true" />
       {p.status === "pending" ? "Review" : "View"}
     </button>
   );

@@ -23,6 +23,7 @@ export default function MyMembership() {
           title="No active membership"
           action={
             <Link to="/plans" className="btn btn-primary">
+              <i className="bi bi-card-checklist me-2" aria-hidden="true" />
               See plans
             </Link>
           }
@@ -83,6 +84,7 @@ export default function MyMembership() {
                 </div>
               </dl>
               <Link to={`/plans?plan=${sub.plan?._id || ""}`} className="btn btn-outline-secondary w-100">
+                <i className="bi bi-arrow-repeat me-2" aria-hidden="true" />
                 Renew membership
               </Link>
             </div>

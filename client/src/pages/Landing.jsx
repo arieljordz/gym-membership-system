@@ -46,6 +46,7 @@ function Offers() {
             heading="h3"
             action={
               <Link to={`/register?plan=${plan._id}`} className="btn btn-primary w-100">
+                <i className="bi bi-bag-check me-2" aria-hidden="true" />
                 Choose {plan.name}
               </Link>
             }
@@ -75,6 +76,7 @@ export default function Landing() {
           <div className="d-flex gap-2">
             <InstallAppButton className="btn btn-outline-light" />
             <Link to="/login" className="btn btn-outline-light">
+              <i className="bi bi-box-arrow-in-right me-2" aria-hidden="true" />
               Sign in
             </Link>
           </div>
@@ -89,9 +91,11 @@ export default function Landing() {
             <p className="site-lead">Your membership lives on your phone, from your first payment to every visit.</p>
             <div className="d-flex flex-wrap gap-2">
               <Link to="/register" className="btn btn-primary btn-lg">
+                <i className="bi bi-person-plus me-2" aria-hidden="true" />
                 Join now
               </Link>
               <a href="#plans" className="btn btn-outline-light btn-lg">
+                <i className="bi bi-card-checklist me-2" aria-hidden="true" />
                 See plans
               </a>
             </div>
@@ -132,6 +136,7 @@ export default function Landing() {
             ))}
           </ol>
           <Link to="/register" className="btn btn-primary btn-lg mt-4">
+            <i className="bi bi-person-plus me-2" aria-hidden="true" />
             Join now
           </Link>
         </section>

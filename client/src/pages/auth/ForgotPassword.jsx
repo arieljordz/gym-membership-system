@@ -36,6 +36,7 @@ export default function ForgotPassword() {
           </p>
           <p className="text-muted">Nothing after a few minutes? Check your spam folder.</p>
           <button type="button" className="btn btn-outline-secondary w-100" onClick={() => setSent(false)}>
+            <i className="bi bi-arrow-left me-2" aria-hidden="true" />
             Use another email
           </button>
         </div>
@@ -57,6 +58,7 @@ export default function ForgotPassword() {
             />
           </div>
           <button className="btn btn-primary btn-lg w-100" disabled={busy}>
+            <i className="bi bi-envelope me-2" aria-hidden="true" />
             {busy ? "Sending..." : "Email me a link"}
           </button>
         </form>

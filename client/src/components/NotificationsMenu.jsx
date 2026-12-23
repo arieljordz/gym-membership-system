@@ -49,6 +49,7 @@ export default function NotificationsMenu() {
             <strong>Notifications</strong>
             {unread > 0 && (
               <button type="button" className="btn btn-link btn-sm px-0" onClick={markAll}>
+                <i className="bi bi-check2-all me-1" aria-hidden="true" />
                 Mark all as read
               </button>
             )}

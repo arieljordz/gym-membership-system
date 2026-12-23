@@ -42,6 +42,7 @@ export default function ResetPassword() {
       <AuthPage title="This link isn't complete" footer={footer}>
         <p>Open the link from your email again, or ask for a new one.</p>
         <Link to="/forgot-password" className="btn btn-primary w-100">
+          <i className="bi bi-envelope me-2" aria-hidden="true" />
           Get a new link
         </Link>
       </AuthPage>
@@ -88,6 +89,7 @@ export default function ResetPassword() {
           autoComplete="new-password"
         />
         <button className="btn btn-primary btn-lg w-100" disabled={busy}>
+          <i className="bi bi-check-lg me-2" aria-hidden="true" />
           {busy ? "Saving..." : "Save password"}
         </button>
       </form>

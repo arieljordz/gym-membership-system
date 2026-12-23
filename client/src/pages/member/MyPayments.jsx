@@ -84,6 +84,7 @@ export default function MyPayments() {
           title="No payments yet"
           action={
             <Link to="/plans" className="btn btn-primary">
+              <i className="bi bi-card-checklist me-2" aria-hidden="true" />
               See plans
             </Link>
           }

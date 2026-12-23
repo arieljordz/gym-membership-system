@@ -6,6 +6,7 @@ export default function NotFound() {
     <AuthPage title="Page not found">
       <p>The link may be old or mistyped.</p>
       <Link to="/" className="btn btn-primary w-100">
+        <i className="bi bi-house me-2" aria-hidden="true" />
         Go to the home page
       </Link>
     </AuthPage>

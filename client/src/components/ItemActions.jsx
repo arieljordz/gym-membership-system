@@ -14,6 +14,7 @@ export default function ItemActions({ name, on, onToggle, onEdit, onDelete }) {
         <span aria-hidden="true">{on ? "On" : "Off"}</span>
       </label>
       <button type="button" className="btn btn-sm btn-outline-secondary" onClick={onEdit} aria-label={`Edit ${name}`}>
+        <i className="bi bi-pencil me-1" aria-hidden="true" />
         Edit
       </button>
       <button type="button" className="btn btn-sm btn-outline-danger" onClick={onDelete} aria-label={`Delete ${name}`}>

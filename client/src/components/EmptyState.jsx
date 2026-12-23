@@ -18,6 +18,7 @@ export function LoadError({ what, onRetry }) {
       title={`Couldn't load ${what}`}
       action={
         <button type="button" className="btn btn-primary" onClick={onRetry}>
+          <i className="bi bi-arrow-clockwise me-2" aria-hidden="true" />
           Try again
         </button>
       }

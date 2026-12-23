@@ -38,7 +38,7 @@ export default function InstallAppButton({ className = "btn btn-outline-secondar
 
   return (
     <button type="button" className={className} onClick={onClick} title="Install FitZone on this device">
-      <i className="bi bi-download" />
+      <i className="bi bi-download" aria-hidden="true" />
       {label && <span className="ms-1 d-none d-md-inline">{label}</span>}
     </button>
   );

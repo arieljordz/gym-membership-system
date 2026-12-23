@@ -12,13 +12,13 @@ import { dayKey, formatDate, fullName, peso, titleCase } from "../../utils/forma
 const MAX_FREEZE_DAYS = 90;
 const EXPIRING_MS = 7 * 24 * 60 * 60 * 1000;
 const TABS = [
-  ["", "All"],
-  ["active", "Active"],
-  ["expiring", "Ending soon"],
-  ["pending", "Unpaid"],
-  ["frozen", "Frozen"],
-  ["expired", "Expired"],
-  ["cancelled", "Cancelled"],
+  ["", "All", "bi-list-ul"],
+  ["active", "Active", "bi-check-circle"],
+  ["expiring", "Ending soon", "bi-clock-history"],
+  ["pending", "Unpaid", "bi-hourglass-split"],
+  ["frozen", "Frozen", "bi-snow"],
+  ["expired", "Expired", "bi-calendar-x"],
+  ["cancelled", "Cancelled", "bi-x-circle"],
 ];
 const nameOf = (s) => fullName(s.member) || "Deleted member";
 const date = (d) => (d ? formatDate(d) : "-");
@@ -75,6 +75,7 @@ function SubscriptionList({ list, expiring }) {
       title: `Freeze ${nameOf(s)}'s membership?`,
       message: "Gym entry is paused, and the end date moves back by the time it's frozen.",
       confirmLabel: "Freeze membership",
+      confirmIcon: "bi-snow",
       fields: [
         {
           name: "until",
@@ -94,6 +95,7 @@ function SubscriptionList({ list, expiring }) {
       title: `Resume ${nameOf(s)}'s membership?`,
       message: "They can enter the gym again right away.",
       confirmLabel: "Resume membership",
+      confirmIcon: "bi-play-fill",
     });
     if (ok) await save(s, "unfreeze");
   };

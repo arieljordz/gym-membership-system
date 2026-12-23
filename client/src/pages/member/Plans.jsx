@@ -59,7 +59,9 @@ export default function Plans() {
       title: `Cancel your ${pending.subscription.plan?.name || "unpaid"} subscription?`,
       message: "It isn't paid for yet. You can choose another plan afterwards.",
       confirmLabel: "Cancel subscription",
+      confirmIcon: "bi-x-circle",
       cancelLabel: "Keep it",
+      cancelIcon: "bi-arrow-left",
       danger: true,
     });
     if (!ok) return;
@@ -83,9 +85,11 @@ export default function Plans() {
 
       <PendingNotice pending={pending}>
         <button type="button" className="btn btn-sm btn-primary" onClick={() => setFlow({ subscription: pending.subscription })}>
+          <i className={`bi ${pending?.status === "rejected" ? "bi-send" : "bi-credit-card"} me-1`} aria-hidden="true" />
           {pending?.status === "rejected" ? "Send proof" : "Finish payment"}
         </button>
         <button type="button" className="btn btn-sm btn-outline-secondary" onClick={cancelPending}>
+          <i className="bi bi-x-circle me-1" aria-hidden="true" />
           Cancel plan
         </button>
       </PendingNotice>
@@ -112,6 +116,7 @@ export default function Plans() {
                     disabled={Boolean(pending)}
                     onClick={() => setFlow({ plan, promo })}
                   >
+                    <i className={`bi ${coverageEnd ? "bi-arrow-repeat" : "bi-bag-check"} me-2`} aria-hidden="true" />
                     {coverageEnd ? "Renew with" : "Choose"} {plan.name}
                   </button>
                 }
