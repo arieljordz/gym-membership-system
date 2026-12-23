@@ -1,10 +1,12 @@
 import { Link } from "react-router-dom";
+import WeightPlate from "./WeightPlate.jsx";
 
 /** Frame for the signed-out pages: brand and title on dark, content in a card. */
 export default function AuthPage({ title, intro, footer, children }) {
   return (
     <main className="auth">
       <header className="auth-head" data-bs-theme="dark">
+        <WeightPlate />
         <Link to="/" className="site-brand">
           <span className="brand-badge brand-badge-sm">
             <i className="bi bi-heart-pulse" aria-hidden="true" />
