@@ -102,7 +102,6 @@ export default function Login() {
                   disabled={busy}
                   aria-label={`Sign in as ${role}`}
                 >
-                  <i className="bi bi-box-arrow-in-right me-2" aria-hidden="true" />
                   Sign in
                 </button>
               </li>
