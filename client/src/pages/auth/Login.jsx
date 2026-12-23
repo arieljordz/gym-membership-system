@@ -3,6 +3,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
 import AuthPage, { FormError } from "../../components/AuthPage.jsx";
 import PasswordField from "../../components/PasswordField.jsx";
+import { DEMO_ACCOUNTS } from "../../config.js";
 import { loginUser } from "../../features/auth/authSlice.js";
 import { afterSignIn } from "../../navigation.js";
 
@@ -19,15 +20,19 @@ export default function Login() {
   if (user) return <Navigate to={afterSignIn(user.role, { plan, from: location.state?.from })} replace />;
 
   const onChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
-  const submit = async (e) => {
-    e.preventDefault();
+  const signIn = async (credentials) => {
+    setForm(credentials);
     setBusy(true);
     setError("");
-    const res = await dispatch(loginUser(form));
+    const res = await dispatch(loginUser(credentials));
     if (loginUser.rejected.match(res)) {
       setError(res.payload || "Couldn't sign you in. Please try again.");
       setBusy(false);
     }
+  };
+  const submit = (e) => {
+    e.preventDefault();
+    signIn(form);
   };
 
   return (
@@ -72,6 +77,36 @@ export default function Login() {
           Forgot your password?
         </Link>
       </form>
+      {DEMO_ACCOUNTS.length > 0 && (
+        <section className="demo" aria-labelledby="demo-title">
+          <h2 className="h5 mb-1" id="demo-title">
+            Just exploring?
+          </h2>
+          <p className="text-muted small mb-0">
+            Use a test account. Everyone shares them, so don't enter personal details or send real payments.
+          </p>
+          <ul>
+            {DEMO_ACCOUNTS.map(({ role, email, password }) => (
+              <li key={role}>
+                <div>
+                  <div className="fw-semibold">{role}</div>
+                  <div className="small text-muted">{email}</div>
+                  <div className="small text-muted">{password}</div>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-outline-secondary"
+                  onClick={() => signIn({ email, password })}
+                  disabled={busy}
+                  aria-label={`Sign in as ${role}`}
+                >
+                  Sign in
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </AuthPage>
   );
 }
