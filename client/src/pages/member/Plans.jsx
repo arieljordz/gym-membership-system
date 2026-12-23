@@ -9,6 +9,7 @@ import PaymentFlow from "../../components/PaymentFlow.jsx";
 import PendingNotice, { pendingState } from "../../components/PendingNotice.jsx";
 import useLoad from "../../hooks/useLoad.js";
 import { peso, formatDate, plural } from "../../utils/format.js";
+import { bestPromo, discountFor } from "../../utils/promos.js";
 
 const loadPlans = async () => {
   const [plans, promos, membership, subs, payments] = await Promise.all([
@@ -26,14 +27,8 @@ const loadPlans = async () => {
   };
 };
 
-// Same rule as the server: the best live promo that applies to the plan.
-const promoFor = (promos, planId) =>
-  promos
-    .filter((pr) => !pr.appliesToPlans?.length || pr.appliesToPlans.some((x) => (x._id || x) === planId))
-    .sort((a, b) => b.discountPercentage - a.discountPercentage)[0] || null;
-
 function PlanCard({ plan, promo, current, disabled, renewing, onChoose }) {
-  const price = promo ? plan.price - (plan.price * promo.discountPercentage) / 100 : plan.price;
+  const price = plan.price - discountFor(plan, promo);
   return (
     <article className={`card shadow-sm plan-card ${current ? "current" : ""}`} id={`plan-${plan._id}`}>
       <div className="card-body d-flex flex-column">
@@ -128,7 +123,7 @@ export default function Plans() {
       ) : (
         <div className="plan-grid">
           {plans.map((plan) => {
-            const promo = promoFor(promos, plan._id);
+            const promo = bestPromo(promos, plan._id);
             return (
               <PlanCard
                 key={plan._id}

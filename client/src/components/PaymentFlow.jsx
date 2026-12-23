@@ -4,6 +4,7 @@ import api, { getErrorMessage } from "../api/axios.js";
 import { PAYMENT_ACCOUNTS } from "../config.js";
 import { METHOD_LABEL, PAYMENT_METHODS } from "../utils/constants.js";
 import { formatDate, peso, plural } from "../utils/format.js";
+import { discountFor } from "../utils/promos.js";
 import Modal from "./Modal.jsx";
 
 const STEPS = ["review", "pay", "proof"];
@@ -148,7 +149,7 @@ export default function PaymentFlow({ plan, promo, coverageEnd, subscription: un
   };
 
   const accounts = PAYMENT_ACCOUNTS.filter((a) => a.method === method);
-  const discounted = plan && promo ? (plan.price * promo.discountPercentage) / 100 : 0;
+  const discount = plan ? discountFor(plan, promo) : 0;
   const number = STEPS.indexOf(step) + 1;
   const nextLabel = {
     review: busy ? "Starting..." : "Continue to payment",
@@ -197,9 +198,9 @@ export default function PaymentFlow({ plan, promo, coverageEnd, subscription: un
               name={plan.name}
               days={plan.durationDays}
               basePrice={plan.price}
-              discount={discounted}
+              discount={discount}
               promoName={promo?.promoName}
-              total={plan.price - discounted}
+              total={plan.price - discount}
             />
             <p className="text-muted mt-3 mb-0">
               {coverageEnd

@@ -1,22 +1,62 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "react-toastify";
-import { Html5Qrcode } from "html5-qrcode";
 import api, { getErrorMessage } from "../../api/axios.js";
-import { SCAN_RESULT, STATUS_BADGE } from "../../utils/constants.js";
-import { formatDate } from "../../utils/format.js";
+import MemberSearch from "../../components/MemberSearch.jsx";
+import Modal from "../../components/Modal.jsx";
+import useQrCamera from "../../hooks/useQrCamera.js";
+import { SCAN_RESULT } from "../../utils/constants.js";
+import { formatDate, formatTime } from "../../utils/format.js";
+import { playResult, unlockSound } from "../../utils/sound.js";
 
-const timeOf = (d) => new Date(d).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+const REGION_ID = "qr-reader";
+const RESULT_MS = 3000;
+// A pass counts as gone once the camera hasn't seen it for this long. Until
+// then it's ignored, so a member who lingers isn't checked straight back out.
+const GONE_MS = 5000;
+const RETRY_MS = 3000;
+const RECENT_LIMIT = 6;
+
+const ACTION_TITLE = { checkin: "Checked in", checkout: "Checked out", duplicate: "Already scanned" };
+const titleOf = (r) => {
+  if (r.access) return ACTION_TITLE[r.action] || "Allowed";
+  if (r.result === "not_found") return "Code not accepted"; // expired, old or not ours
+  return SCAN_RESULT[r.result]?.label || "Access denied";
+};
+const nameOf = (r) => (r.member ? `${r.member.firstName} ${r.member.lastName}` : "");
+// The part of a live code that stays the same while the code itself changes.
+const passOf = (text) => /^G2:([^:]+):/.exec(text)?.[1] || text;
+
+function ResultOverlay({ result, onClose }) {
+  useEffect(() => {
+    const onKey = (e) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  return (
+    <button type="button" className={`scan-result ${result.access ? "ok" : "stop"}`} onClick={onClose}>
+      <i className={`bi ${result.access ? "bi-check-circle-fill" : "bi-x-octagon-fill"}`} aria-hidden="true" />
+      <span className="scan-result-title">{titleOf(result)}</span>
+      {result.member && <span className="scan-result-name">{nameOf(result)}</span>}
+      {!result.access && <span>{result.message}</span>}
+      {result.access && result.expiryDate && <span>Membership ends {formatDate(result.expiryDate)}</span>}
+      <span className="scan-result-hint">Tap to continue</span>
+    </button>
+  );
+}
 
 export default function Scanner() {
   const [result, setResult] = useState(null);
-  const [scanning, setScanning] = useState(false);
-  const [paste, setPaste] = useState("");
-  const [query, setQuery] = useState("");
-  const [matches, setMatches] = useState([]);
+  const [recent, setRecent] = useState([]);
   const [occupancy, setOccupancy] = useState(null);
   const [showPeople, setShowPeople] = useState(false);
-  const scannerRef = useRef(null);
-  const regionId = "qr-reader";
+  const [typed, setTyped] = useState("");
+  const [searchKey, setSearchKey] = useState(0);
+  const [checkingIn, setCheckingIn] = useState(null);
+  const [sound, setSound] = useState(() => localStorage.getItem("scannerSound") === "on");
+  const searchRef = useRef(null);
+  const busy = useRef(false);
+  const ignored = useRef(null); // { pass, text, wholePass, until }
 
   const loadOccupancy = useCallback(async () => {
     try {
@@ -33,227 +73,238 @@ export default function Scanner() {
     return () => clearInterval(id);
   }, [loadOccupancy]);
 
-  const showOutcome = (data) => {
-    setResult({ ...data.data, message: data.message });
-    if (data.data.action === "duplicate") toast.info(data.message);
-    else if (data.data.access) toast.success(data.message);
-    else toast.warning(data.message);
+  const closeResult = useCallback(() => setResult(null), []);
+  useEffect(() => {
+    if (!result) return undefined;
+    const id = setTimeout(closeResult, RESULT_MS);
+    return () => clearTimeout(id);
+  }, [result, closeResult]);
+
+  const showResult = ({ data, message }) => {
+    const outcome = { ...data, message, at: Date.now() };
+    setResult(outcome);
+    setRecent((list) => [outcome, ...list].slice(0, RECENT_LIMIT));
+    if (sound) playResult(outcome.access);
     loadOccupancy();
+    return outcome;
   };
 
-  const handleScan = async (text) => {
+  /** Sends a code to the server. Resolves to the outcome, or null on an error. */
+  const check = async (text) => {
+    busy.current = true;
     try {
       const { data } = await api.post("/attendance/scan", { qr: text });
-      showOutcome(data);
+      return showResult(data);
     } catch (e) {
       toast.error(getErrorMessage(e));
+      return null;
+    } finally {
+      busy.current = false;
     }
+  };
+
+  const onCode = async (text) => {
+    const now = Date.now();
+    const pass = passOf(text);
+    const skip = ignored.current;
+    if (skip && now < skip.until && (skip.wholePass ? skip.pass === pass : skip.text === text)) {
+      if (skip.extend) skip.until = now + GONE_MS; // still in view
+      return;
+    }
+    if (busy.current || result) return;
+    const outcome = await check(text);
+    ignored.current = {
+      pass,
+      text,
+      // After "expired code" the member shows a fresh code from the same pass.
+      wholePass: Boolean(outcome) && outcome.result !== "not_found",
+      extend: Boolean(outcome),
+      until: Date.now() + (outcome ? GONE_MS : RETRY_MS),
+    };
+  };
+  const camera = useQrCamera(REGION_ID, onCode);
+
+  const startCamera = () => {
+    if (sound) unlockSound();
+    camera.start();
+  };
+  const toggleSound = () => {
+    const next = !sound;
+    setSound(next);
+    localStorage.setItem("scannerSound", next ? "on" : "off");
+    if (next) unlockSound();
+  };
+
+  const submitTyped = async (e) => {
+    e.preventDefault();
+    const text = typed.trim();
+    if (!text || busy.current) return;
+    setTyped("");
+    await check(text);
   };
 
   const checkInByName = async (member) => {
+    setCheckingIn(member._id);
     try {
       const { data } = await api.post("/attendance/check-in", { memberId: member._id });
-      showOutcome(data);
-      setQuery("");
-      setMatches([]);
+      showResult(data);
+      setSearchKey((k) => k + 1);
     } catch (e) {
       toast.error(getErrorMessage(e));
+    } finally {
+      setCheckingIn(null);
     }
   };
 
-  // Debounced member search for "forgot phone" check-ins.
-  useEffect(() => {
-    const q = query.trim();
-    if (q.length < 2) {
-      setMatches([]);
-      return undefined;
-    }
-    const id = setTimeout(async () => {
-      try {
-        const { data } = await api.get(`/front-desk/members?q=${encodeURIComponent(q)}`);
-        setMatches(data.data);
-      } catch (e) {
-        toast.error(getErrorMessage(e));
-      }
-    }, 300);
-    return () => clearTimeout(id);
-  }, [query]);
-
-  const stopCamera = async () => {
-    try {
-      if (scannerRef.current) {
-        await scannerRef.current.stop();
-        scannerRef.current.clear();
-        scannerRef.current = null;
-      }
-    } catch {
-      /* ignore */
-    }
-    setScanning(false);
-  };
-
-  const startCamera = async () => {
-    setScanning(true);
-    const html5 = new Html5Qrcode(regionId);
-    scannerRef.current = html5;
-    try {
-      await html5.start(
-        { facingMode: "environment" },
-        { fps: 10, qrbox: 250 },
-        async (decodedText) => {
-          await stopCamera();
-          await handleScan(decodedText);
-        },
-        () => {}
-      );
-    } catch {
-      toast.error("Unable to access camera. Check the member in by name instead.");
-      setScanning(false);
-    }
-  };
-
-  useEffect(() => () => {
-    stopCamera();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const submitPaste = async (e) => {
-    e.preventDefault();
-    if (!paste.trim()) return;
-    await handleScan(paste.trim());
-    setPaste("");
-  };
-
-  const meta = result ? SCAN_RESULT[result.result] : null;
+  const running = camera.status === "on" || camera.status === "starting";
 
   return (
-    <div>
-      <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-        <h1 className="page-title mb-0">Gym Entry Scanner</h1>
-        {occupancy && (
-          <button className="btn btn-outline-secondary btn-sm" onClick={() => setShowPeople((v) => !v)}>
-            <i className="bi bi-people-fill me-1" />
-            In the gym now: <strong>{occupancy.count}</strong>
-            <i className={`bi ms-1 ${showPeople ? "bi-chevron-up" : "bi-chevron-down"}`} />
-          </button>
-        )}
+    <>
+      <div className="d-flex justify-content-between align-items-center gap-2 mb-3">
+        <h1 className="page-title mb-0">Scanner</h1>
+        <button type="button" className="btn btn-outline-secondary" onClick={() => setShowPeople(true)} disabled={!occupancy}>
+          <i className="bi bi-people me-2" aria-hidden="true" />
+          {occupancy ? occupancy.count : "-"} in the gym
+        </button>
       </div>
 
-      {showPeople && occupancy && (
-        <div className="card border-0 shadow-sm mb-3">
-          <div className="card-body py-2">
-            {occupancy.people.length === 0 ? (
-              <span className="text-muted small">Nobody is checked in right now.</span>
-            ) : (
-              <div className="d-flex flex-wrap gap-2">
-                {occupancy.people.map((p) => (
-                  <span key={p.logId} className="badge bg-light text-dark border fw-normal">
-                    {p.member?.firstName} {p.member?.lastName} · since {timeOf(p.since)}
-                    {p.method === "manual" && <i className="bi bi-person-check ms-1" title="Checked in by name" />}
-                  </span>
-                ))}
-              </div>
-            )}
-            <div className="small text-muted mt-1">
-              Members who don't scan out are counted for up to {occupancy.presentHours} hours.
-            </div>
-          </div>
-        </div>
-      )}
-
-      <div className="row g-4">
-        <div className="col-lg-6">
-          <div className="card border-0 shadow-sm mb-4">
-            <div className="card-header bg-transparent fw-semibold">Scan QR Code</div>
-            <div className="card-body">
-              <div id={regionId} style={{ width: "100%", minHeight: scanning ? 280 : 0 }} />
-              <div className="d-flex gap-2 mt-2">
-                {!scanning ? (
-                  <button className="btn btn-primary" onClick={startCamera}>
-                    <i className="bi bi-camera-video me-1" /> Start Camera
+      <div className="desk-grid">
+        <section className="card border-0 shadow-sm" aria-label="QR scanner">
+          <div className="card-body">
+            <div className={`scan-view ${running ? "running" : ""}`}>
+              <div id={REGION_ID} />
+              {!running && (
+                <div className="scan-idle">
+                  <i className={`bi ${camera.status === "failed" ? "bi-camera-video-off" : "bi-qr-code-scan"}`} aria-hidden="true" />
+                  {camera.status === "failed" ? (
+                    <p role="alert">
+                      The camera can't be used. Allow camera access in your browser and try again, or check members in by
+                      name.
+                    </p>
+                  ) : (
+                    <p>The camera stays on between members.</p>
+                  )}
+                  <button type="button" className="btn btn-primary btn-lg" onClick={startCamera}>
+                    {camera.status === "failed" ? "Try again" : "Start scanning"}
                   </button>
-                ) : (
-                  <button className="btn btn-outline-danger" onClick={stopCamera}>
-                    <i className="bi bi-stop-circle me-1" /> Stop
-                  </button>
-                )}
-              </div>
-              <details className="mt-3">
-                <summary className="small text-muted">Paste a code (for USB/handheld scanners or testing)</summary>
-                <form onSubmit={submitPaste} className="d-flex gap-2 mt-2">
-                  <input className="form-control form-control-sm" value={paste} onChange={(e) => setPaste(e.target.value)} placeholder="G2:GYM-...:...:..." />
-                  <button className="btn btn-outline-secondary btn-sm">Check</button>
-                </form>
-              </details>
-            </div>
-          </div>
-
-          <div className="card border-0 shadow-sm">
-            <div className="card-header bg-transparent fw-semibold">Forgot their phone? Check in by name</div>
-            <div className="card-body">
-              <input className="form-control" placeholder="Search name, email or phone" value={query} onChange={(e) => setQuery(e.target.value)} />
-              <div className="list-group mt-2">
-                {matches.map((m) => (
-                  <div key={m._id} className="list-group-item d-flex justify-content-between align-items-center">
-                    <div>
-                      <div className="fw-semibold">
-                        {m.firstName} {m.lastName}
-                      </div>
-                      <div className="small text-muted">
-                        {m.email}
-                        {m.contactNumber ? ` · ${m.contactNumber}` : ""}
-                      </div>
-                      {m.membership ? (
-                        <span className={`badge bg-${STATUS_BADGE[m.membership.status] || "secondary"}`}>
-                          {m.membership.status} until {formatDate(m.membership.endDate)}
-                        </span>
-                      ) : (
-                        <span className="badge bg-light text-dark">no current membership</span>
-                      )}
-                    </div>
-                    <button className="btn btn-sm btn-primary" onClick={() => checkInByName(m)}>
-                      Check in / out
-                    </button>
-                  </div>
-                ))}
-                {query.trim().length >= 2 && matches.length === 0 && (
-                  <div className="small text-muted p-2">No members found.</div>
-                )}
-              </div>
-              <p className="small text-muted mt-2 mb-0">Check their photo ID. Manual check-ins are marked in the attendance log.</p>
-            </div>
-          </div>
-        </div>
-
-        <div className="col-lg-6">
-          <div className="card border-0 shadow-sm h-100">
-            <div className="card-header bg-transparent fw-semibold">Result</div>
-            <div className="card-body d-flex flex-column align-items-center justify-content-center text-center">
-              {!result && <p className="text-muted my-5">Scan a QR code or check a member in by name.</p>}
-              {result && meta && (
-                <>
-                  <i className={`bi ${meta.icon} text-${meta.color}`} style={{ fontSize: "3.5rem" }} />
-                  <h4 className={`text-${meta.color} mt-2`}>{meta.label}</h4>
-                  {result.member && (
-                    <h5 className="mb-1">
-                      {result.member.firstName} {result.member.lastName}
-                    </h5>
-                  )}
-                  {result.access && result.action && (
-                    <span className={`badge text-uppercase ${result.action === "duplicate" ? "bg-info text-dark" : "bg-success"}`}>
-                      {result.action === "duplicate" ? "Already scanned" : result.action}
-                    </span>
-                  )}
-                  {!result.access && result.message && <p className="small mt-2 mb-0">{result.message}</p>}
-                  {result.expiryDate && (
-                    <p className="text-muted small mt-2 mb-0">Expires: {formatDate(result.expiryDate)}</p>
-                  )}
-                </>
+                </div>
               )}
             </div>
+            <div className="d-flex flex-wrap gap-2 mt-3">
+              <button
+                type="button"
+                className="btn btn-outline-secondary flex-fill d-lg-none"
+                onClick={() => searchRef.current?.focus()}
+              >
+                <i className="bi bi-person-check me-2" aria-hidden="true" />
+                Check in by name
+              </button>
+              <button type="button" className="btn btn-outline-secondary flex-fill" onClick={toggleSound} aria-pressed={sound}>
+                <i className={`bi ${sound ? "bi-volume-up" : "bi-volume-mute"} me-2`} aria-hidden="true" />
+                Sound {sound ? "on" : "off"}
+              </button>
+              {running && (
+                <button type="button" className="btn btn-outline-secondary flex-fill" onClick={camera.stop}>
+                  <i className="bi bi-stop-circle me-2" aria-hidden="true" />
+                  Stop camera
+                </button>
+              )}
+            </div>
+            <details className="mt-3">
+              <summary className="text-muted">Use a handheld scanner</summary>
+              <form onSubmit={submitTyped} className="mt-2">
+                <label className="form-label" htmlFor="typed-code">
+                  Click here, then scan the member's code
+                </label>
+                <div className="d-flex gap-2">
+                  <input
+                    id="typed-code"
+                    className="form-control"
+                    value={typed}
+                    onChange={(e) => setTyped(e.target.value)}
+                    autoComplete="off"
+                  />
+                  <button className="btn btn-outline-secondary">Check</button>
+                </div>
+              </form>
+            </details>
           </div>
+        </section>
+
+        <div className="d-grid gap-3">
+          <section className="card border-0 shadow-sm">
+            <div className="card-body">
+              <h2 className="h4 mb-1">Check in by name</h2>
+              <p className="text-muted">For members without their phone. Check their photo ID first.</p>
+              <MemberSearch
+                key={searchKey}
+                inputRef={searchRef}
+                action={(m) => (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-primary"
+                    onClick={() => checkInByName(m)}
+                    disabled={checkingIn !== null}
+                    aria-label={`Check in or out ${m.firstName} ${m.lastName}`}
+                  >
+                    {checkingIn === m._id ? "Checking..." : "Check in / out"}
+                  </button>
+                )}
+              />
+            </div>
+          </section>
+
+          <section className="card border-0 shadow-sm">
+            <div className="card-body">
+              <h2 className="h4 mb-2">Latest here</h2>
+              {recent.length === 0 ? (
+                <p className="text-muted mb-0">Members you check in on this device show up here.</p>
+              ) : (
+                <ul className="row-list">
+                  {recent.map((r) => (
+                    <li key={r.at}>
+                      <div>
+                        <div className="fw-semibold">{nameOf(r) || "Unknown code"}</div>
+                        <div className="small text-muted">{r.access ? titleOf(r) : r.message}</div>
+                      </div>
+                      <div className="text-end flex-shrink-0">
+                        <span className={`badge bg-${r.access ? "success" : "danger"}`}>{r.access ? "Allowed" : "Denied"}</span>
+                        <div className="small text-muted mt-1">{formatTime(r.at)}</div>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </section>
         </div>
       </div>
-    </div>
+
+      {/* Always present, so screen readers announce what appears in it. */}
+      <div role="alert">{result && <ResultOverlay result={result} onClose={closeResult} />}</div>
+
+      {showPeople && occupancy && (
+        <Modal title={`In the gym now: ${occupancy.count}`} size="sm" onClose={() => setShowPeople(false)}>
+          {occupancy.people.length === 0 ? (
+            <p>Nobody is checked in right now.</p>
+          ) : (
+            <ul className="row-list mb-3">
+              {occupancy.people.map((p) => (
+                <li key={p.logId}>
+                  <span className="fw-medium">{p.member ? nameOf(p) : "Deleted member"}</span>
+                  <span className="text-muted text-end">
+                    since {formatTime(p.since)}
+                    {p.method === "manual" && ", by name"}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="small text-muted mb-0">
+            Members who don't scan out are counted for up to {occupancy.presentHours} hours.
+          </p>
+        </Modal>
+      )}
+    </>
   );
 }
