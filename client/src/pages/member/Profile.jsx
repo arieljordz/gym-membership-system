@@ -4,6 +4,8 @@ import { toast } from "react-toastify";
 import api, { getErrorMessage } from "../../api/axios.js";
 import { updateUser } from "../../features/auth/authSlice.js";
 
+const emptyPassword = { currentPassword: "", newPassword: "" };
+
 export default function Profile() {
   const dispatch = useDispatch();
   const user = useSelector((s) => s.auth.user);
@@ -15,10 +17,24 @@ export default function Profile() {
     contactNumber: user.contactNumber || "",
     address: user.address || "",
   });
-  const [pwd, setPwd] = useState({ currentPassword: "", newPassword: "" });
+  const [pwd, setPwd] = useState(emptyPassword);
   const [saving, setSaving] = useState(false);
+  const [changing, setChanging] = useState(false);
 
-  const onChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
+  const field = (name) => ({
+    id: `profile-${name}`,
+    name,
+    value: form[name],
+    onChange: (e) => setForm({ ...form, [name]: e.target.value }),
+  });
+  const pwdField = (name) => ({
+    id: `profile-${name}`,
+    type: "password",
+    className: "form-control",
+    value: pwd[name],
+    onChange: (e) => setPwd({ ...pwd, [name]: e.target.value }),
+    required: true,
+  });
 
   const saveProfile = async (e) => {
     e.preventDefault();
@@ -36,101 +52,126 @@ export default function Profile() {
 
   const changePassword = async (e) => {
     e.preventDefault();
+    setChanging(true);
     try {
       const { data } = await api.post("/users/change-password", pwd);
       // Other devices were signed out; this one gets a fresh session.
       if (data.data?.accessToken) localStorage.setItem("accessToken", data.data.accessToken);
       if (data.data?.refreshToken) localStorage.setItem("refreshToken", data.data.refreshToken);
       toast.success(data.message);
-      setPwd({ currentPassword: "", newPassword: "" });
+      setPwd(emptyPassword);
     } catch (err) {
       toast.error(getErrorMessage(err));
+    } finally {
+      setChanging(false);
     }
   };
 
   return (
-    <div>
-      <h1 className="page-title mb-3">Profile Settings</h1>
-      <div className="row g-4">
+    <>
+      <h1 className="page-title mb-3">Profile</h1>
+      <div className="row g-4 align-items-start">
         <div className="col-lg-7">
-          <div className="card border-0 shadow-sm">
-            <div className="card-header bg-transparent fw-semibold">Personal Information</div>
+          <form onSubmit={saveProfile} className="card border-0 shadow-sm">
             <div className="card-body">
-              <form onSubmit={saveProfile} className="row g-3">
-                <div className="col-md-6">
-                  <label className="form-label">First Name</label>
-                  <input name="firstName" className="form-control" value={form.firstName} onChange={onChange} required />
+              <h2 className="h4 mb-3">Personal details</h2>
+              <div className="row g-3">
+                <div className="col-sm-6">
+                  <label className="form-label" htmlFor="profile-firstName">
+                    First name
+                  </label>
+                  <input className="form-control" {...field("firstName")} autoComplete="given-name" required />
                 </div>
-                <div className="col-md-6">
-                  <label className="form-label">Last Name</label>
-                  <input name="lastName" className="form-control" value={form.lastName} onChange={onChange} required />
+                <div className="col-sm-6">
+                  <label className="form-label" htmlFor="profile-lastName">
+                    Last name
+                  </label>
+                  <input className="form-control" {...field("lastName")} autoComplete="family-name" required />
                 </div>
-                <div className="col-md-6">
-                  <label className="form-label">Gender</label>
-                  <select name="gender" className="form-select" value={form.gender} onChange={onChange}>
+                <div className="col-sm-6">
+                  <label className="form-label" htmlFor="profile-gender">
+                    Gender
+                  </label>
+                  <select className="form-select" {...field("gender")}>
                     <option value="male">Male</option>
                     <option value="female">Female</option>
                     <option value="other">Other</option>
                   </select>
                 </div>
-                <div className="col-md-6">
-                  <label className="form-label">Birthdate</label>
-                  <input type="date" name="birthdate" className="form-control" value={form.birthdate} onChange={onChange} />
+                <div className="col-sm-6">
+                  <label className="form-label" htmlFor="profile-birthdate">
+                    Birthdate
+                  </label>
+                  <input type="date" className="form-control" {...field("birthdate")} autoComplete="bday" />
                 </div>
-                <div className="col-md-6">
-                  <label className="form-label">Contact Number</label>
-                  <input name="contactNumber" className="form-control" value={form.contactNumber} onChange={onChange} />
+                <div className="col-sm-6">
+                  <label className="form-label" htmlFor="profile-contactNumber">
+                    Contact number
+                  </label>
+                  <input type="tel" className="form-control" {...field("contactNumber")} autoComplete="tel" />
+                </div>
+                <div className="col-sm-6">
+                  <label className="form-label" htmlFor="profile-email">
+                    Email
+                  </label>
+                  <input
+                    id="profile-email"
+                    className="form-control"
+                    value={user.email}
+                    readOnly
+                    aria-describedby="profile-email-help"
+                  />
+                  <div className="form-text" id="profile-email-help">
+                    You sign in with this, so it can't be changed here.
+                  </div>
                 </div>
                 <div className="col-12">
-                  <label className="form-label">Address</label>
-                  <input name="address" className="form-control" value={form.address} onChange={onChange} />
+                  <label className="form-label" htmlFor="profile-address">
+                    Address
+                  </label>
+                  <input className="form-control" {...field("address")} autoComplete="street-address" />
                 </div>
-                <div className="col-12">
-                  <label className="form-label">Email</label>
-                  <input className="form-control" value={user.email} disabled />
-                </div>
-                <div className="col-12">
-                  <button className="btn btn-primary" disabled={saving}>
-                    {saving ? "Saving..." : "Save Changes"}
-                  </button>
-                </div>
-              </form>
+              </div>
+              <button className="btn btn-primary mt-4" disabled={saving}>
+                {saving ? "Saving..." : "Save changes"}
+              </button>
             </div>
-          </div>
+          </form>
         </div>
 
         <div className="col-lg-5">
-          <div className="card border-0 shadow-sm">
-            <div className="card-header bg-transparent fw-semibold">Change Password</div>
+          <form onSubmit={changePassword} className="card border-0 shadow-sm">
             <div className="card-body">
-              <form onSubmit={changePassword}>
-                <div className="mb-3">
-                  <label className="form-label">Current Password</label>
-                  <input
-                    type="password"
-                    className="form-control"
-                    value={pwd.currentPassword}
-                    onChange={(e) => setPwd({ ...pwd, currentPassword: e.target.value })}
-                    required
-                  />
+              <h2 className="h4 mb-3">Change password</h2>
+              {/* Tells password managers which account this is. */}
+              <input type="text" autoComplete="username" value={user.email} readOnly hidden />
+              <div className="mb-3">
+                <label className="form-label" htmlFor="profile-currentPassword">
+                  Current password
+                </label>
+                <input {...pwdField("currentPassword")} autoComplete="current-password" />
+              </div>
+              <div className="mb-3">
+                <label className="form-label" htmlFor="profile-newPassword">
+                  New password
+                </label>
+                <input
+                  {...pwdField("newPassword")}
+                  autoComplete="new-password"
+                  minLength={8}
+                  aria-describedby="profile-newPassword-help"
+                />
+                <div className="form-text" id="profile-newPassword-help">
+                  At least 8 characters. Your other devices will be signed out.
                 </div>
-                <div className="mb-3">
-                  <label className="form-label">New Password</label>
-                  <input
-                    type="password"
-                    className="form-control"
-                    value={pwd.newPassword}
-                    onChange={(e) => setPwd({ ...pwd, newPassword: e.target.value })}
-                    required
-                    minLength={8}
-                  />
-                </div>
-                <button className="btn btn-outline-secondary w-100">Update Password</button>
-              </form>
+              </div>
+              <button className="btn btn-outline-secondary" disabled={changing}>
+                {changing ? "Updating..." : "Update password"}
+              </button>
             </div>
-          </div>
+          </form>
         </div>
       </div>
-    </div>
+    </>
   );
 }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, Tooltip } from "chart.js";
 import { Bar } from "react-chartjs-2";
+import { useSelector } from "react-redux";
 import api from "../api/axios.js";
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip);
@@ -19,6 +20,7 @@ const LAST_HOUR = 23;
 // How busy the gym is now, and typical check-ins per hour over the last 4 weeks.
 export default function BusynessCard({ title = "How busy is the gym?" }) {
   const [data, setData] = useState(null);
+  const dark = useSelector((s) => s.theme.mode === "dark");
 
   useEffect(() => {
     let alive = true;
@@ -36,18 +38,20 @@ export default function BusynessCard({ title = "How busy is the gym?" }) {
   }, []);
 
   if (!data) return null;
+  const text = dark ? "#a0a9b4" : "#59626e";
+  const line = dark ? "#2e353d" : "#e6e9ed";
   const level = LEVEL[data.level] || LEVEL.unknown;
   const hours = data.typical.filter((t) => t.hour >= FIRST_HOUR && t.hour <= LAST_HOUR);
 
   return (
     <div className="card border-0 shadow-sm h-100">
-      <div className="card-header bg-transparent fw-semibold d-flex justify-content-between align-items-center">
-        <span>{title}</span>
+      <div className="card-body pb-0 d-flex justify-content-between align-items-center">
+        <h2 className="h4 mb-0">{title}</h2>
         <span className={`badge bg-${level.color}`}>{level.label}</span>
       </div>
       <div className="card-body">
         <div className="mb-2">
-          <span className="h4 fw-bold me-1">{data.current}</span>
+          <span className="stat-number me-2">{data.current}</span>
           <span className="text-muted">{data.current === 1 ? "person" : "people"} in the gym now</span>
         </div>
         <div style={{ height: 140 }}>
@@ -58,7 +62,7 @@ export default function BusynessCard({ title = "How busy is the gym?" }) {
                 {
                   label: "Typical check-ins",
                   data: hours.map((t) => t.avgCheckIns),
-                  backgroundColor: hours.map((t) => (t.hour === data.hourNow ? "#fb5607" : "rgba(255,158,0,.55)")),
+                  backgroundColor: hours.map((t) => (t.hour === data.hourNow ? "#fb5607" : dark ? "#4a5460" : "#c5ccd4")),
                   borderRadius: 3,
                 },
               ],
@@ -66,11 +70,14 @@ export default function BusynessCard({ title = "How busy is the gym?" }) {
             options={{
               maintainAspectRatio: false,
               plugins: { legend: { display: false } },
-              scales: { y: { beginAtZero: true, ticks: { precision: 0 } }, x: { grid: { display: false } } },
+              scales: {
+                y: { beginAtZero: true, ticks: { precision: 0, color: text }, grid: { color: line } },
+                x: { ticks: { color: text }, grid: { display: false } },
+              },
             }}
           />
         </div>
-        <div className="small text-muted mt-1">Typical check-ins per hour (last 4 weeks). Current hour highlighted.</div>
+        <div className="small text-muted mt-1">Usual check-ins per hour over the last 4 weeks. This hour is orange.</div>
       </div>
     </div>
   );

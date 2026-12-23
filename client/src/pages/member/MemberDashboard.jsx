@@ -1,137 +1,135 @@
-import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useSelector } from "react-redux";
 import api from "../../api/axios.js";
-import StatCard from "../../components/StatCard.jsx";
-import Loader from "../../components/Loader.jsx";
-import QRCard from "../../components/QRCard.jsx";
 import BusynessCard from "../../components/BusynessCard.jsx";
-import { formatDate, daysLeft, formatDateTime, titleCase } from "../../utils/format.js";
+import { LoadError } from "../../components/EmptyState.jsx";
+import Loader from "../../components/Loader.jsx";
+import PendingNotice, { pendingState } from "../../components/PendingNotice.jsx";
+import useLoad from "../../hooks/useLoad.js";
+import { formatDate, formatTime, daysLeft, plural } from "../../utils/format.js";
+import { SCAN_RESULT } from "../../utils/constants.js";
+
+const RENEW_REMINDER_DAYS = 7;
+const RECENT_VISITS = 5;
+
+const loadHome = async () => {
+  const [membership, attendance, pending] = await Promise.all([
+    api.get("/subscriptions/membership"),
+    api.get("/attendance/mine"),
+    // These two aren't saved for offline use; home still opens without them.
+    Promise.all([api.get("/subscriptions/mine"), api.get("/payments/mine")])
+      .then(([subs, pays]) => pendingState(subs.data.data, pays.data.data))
+      .catch(() => null),
+  ]);
+  return { membership: membership.data.data, attendance: attendance.data.data, pending };
+};
+
+function MembershipCard({ subscription, coverageEnd, pending }) {
+  if (!subscription) {
+    return (
+      <section className="member-card" aria-label="Membership">
+        <div className="member-card-big">No active membership</div>
+        <p className="mb-0">
+          {pending ? "It starts once your payment is approved." : "Choose a plan to get your QR pass."}
+        </p>
+        {!pending && (
+          <Link to="/plans" className="btn btn-primary btn-lg mt-4">
+            See plans
+          </Link>
+        )}
+      </section>
+    );
+  }
+
+  const frozen = subscription.status === "frozen";
+  let detail = `Covered until ${formatDate(coverageEnd)}`;
+  if (frozen) {
+    detail = subscription.frozenUntil
+      ? `Resumes on ${formatDate(subscription.frozenUntil)}`
+      : "Ask the front desk when you're ready to resume";
+  }
+  return (
+    <section className="member-card" aria-label="Membership">
+      <div className="d-flex justify-content-between align-items-center gap-2">
+        <span className="fw-semibold">{subscription.plan?.name}</span>
+        <span className={`pass-status ${frozen ? "frozen" : ""}`}>{frozen ? "Frozen" : "Active"}</span>
+      </div>
+      <div className="member-card-big">{frozen ? "On hold" : `${plural(daysLeft(coverageEnd), "day")} left`}</div>
+      <p className="mb-4">{detail}</p>
+      <Link to="/membership" className="btn btn-primary btn-lg">
+        <i className="bi bi-qr-code me-2" aria-hidden="true" />
+        Show QR pass
+      </Link>
+    </section>
+  );
+}
 
 export default function MemberDashboard() {
   const user = useSelector((s) => s.auth.user);
-  const [loading, setLoading] = useState(true);
-  const [membership, setMembership] = useState({ subscription: null, qrPass: null });
-  const [attendance, setAttendance] = useState([]);
+  const { data, loading, reload } = useLoad(loadHome);
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const [m, a] = await Promise.all([
-          api.get("/subscriptions/membership"),
-          api.get("/attendance/mine"),
-        ]);
-        setMembership(m.data.data);
-        setAttendance(a.data.data);
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, []);
+  if (!data) return loading ? <Loader /> : <LoadError what="your membership" onRetry={reload} />;
 
-  if (loading) return <Loader />;
+  const { membership, attendance, pending } = data;
   const sub = membership.subscription;
   const coverageEnd = membership.coverageEnd || sub?.endDate;
-  const frozen = sub?.status === "frozen";
-  const visits = attendance.filter((a) => a.scanResult === "granted").length;
+  const days = daysLeft(coverageEnd);
+  const renewSoon = sub && sub.status !== "frozen" && days <= RENEW_REMINDER_DAYS && !pending;
 
   return (
-    <div>
-      <h1 className="page-title mb-1">Hi, {user?.firstName} ! </h1>
-      <p className="text-muted">Here is your membership overview.</p>
-
-      {sub && !frozen && daysLeft(coverageEnd) <= 7 && (
-        <div className="alert alert-warning d-flex flex-wrap gap-2 align-items-center justify-content-between">
-          <span>
-            <i className="bi bi-alarm me-2" />
-            Your membership ends in <strong>{daysLeft(coverageEnd)} day(s)</strong>. Renew now and the new plan starts
-            right when this one ends.
-          </span>
-          <Link to={`/plans?plan=${sub.plan?._id || ""}`} className="btn btn-sm btn-primary">
-            Renew now
-          </Link>
-        </div>
-      )}
-
-      <div className="row g-3 mb-4">
-        <div className="col-sm-6 col-xl-3">
-          <StatCard
-            icon={frozen ? "bi-snow" : "bi-patch-check"}
-            label="Status"
-            value={sub ? (frozen ? "Frozen" : "Active") : "None"}
-            color={sub ? (frozen ? "info" : "success") : "secondary"}
-          />
-        </div>
-        <div className="col-sm-6 col-xl-3">
-          <StatCard icon="bi-hourglass-split" label="Days Left" value={sub ? daysLeft(coverageEnd) : 0} color="warning" />
-        </div>
-        <div className="col-sm-6 col-xl-3">
-          <StatCard icon="bi-calendar-event" label="Covered Until" value={sub ? formatDate(coverageEnd) : "-"} color="info" />
-        </div>
-        <div className="col-sm-6 col-xl-3">
-          <StatCard icon="bi-door-open" label="Total Visits" value={visits} color="primary" />
-        </div>
-      </div>
-
-      <div className="mb-4">
-        <BusynessCard />
-      </div>
-
-      <div className="row g-4">
-        <div className="col-lg-5">
-          {sub ? (
-            <QRCard qrPass={membership.qrPass} subscription={sub} user={user} serverTime={membership.serverTime} />
-          ) : (
-            <div className="card border-0 shadow-sm">
-              <div className="card-body text-center py-5">
-                <i className="bi bi-qr-code display-4 text-muted" />
-                <h6 className="mt-3">No active membership</h6>
-                <p className="text-muted small">Subscribe to a plan to get your QR pass.</p>
-                <Link to="/plans" className="btn btn-primary">
-                  Browse Plans
+    <>
+      <h1 className="page-title mb-3">Hi, {user?.firstName}</h1>
+      <div className="home-grid">
+        <div>
+          {renewSoon && (
+            <div className="notice notice-warning">
+              <i className="bi bi-alarm" aria-hidden="true" />
+              <div className="flex-grow-1">
+                Your membership ends in <strong>{plural(days, "day")}</strong>. Renew now and the new plan starts right
+                after.
+              </div>
+              <div className="notice-actions">
+                <Link to={`/plans?plan=${sub.plan?._id || ""}`} className="btn btn-sm btn-primary">
+                  Renew
                 </Link>
               </div>
             </div>
           )}
+          <PendingNotice pending={pending}>
+            <Link to="/plans" className="btn btn-sm btn-primary">
+              {pending?.status === "rejected" ? "Send proof" : "Finish payment"}
+            </Link>
+          </PendingNotice>
+          <MembershipCard subscription={sub} coverageEnd={coverageEnd} pending={pending} />
         </div>
 
-        <div className="col-lg-7">
-          <div className="card border-0 shadow-sm h-100">
-            <div className="card-header bg-transparent fw-semibold">Recent Attendance</div>
-            <div className="table-responsive">
-              <table className="table table-sm align-middle mb-0">
-                <thead>
-                  <tr>
-                    <th>Date</th>
-                    <th>Time In</th>
-                    <th>Time Out</th>
-                    <th>Result</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {attendance.slice(0, 8).map((a) => (
-                    <tr key={a._id}>
-                      <td>{formatDate(a.date)}</td>
-                      <td>{a.timeIn ? new Date(a.timeIn).toLocaleTimeString() : "-"}</td>
-                      <td>{a.timeOut ? new Date(a.timeOut).toLocaleTimeString() : "-"}</td>
-                      <td>
-                        <span className="badge bg-light text-dark">{titleCase(a.scanResult)}</span>
-                      </td>
-                    </tr>
-                  ))}
-                  {attendance.length === 0 && (
-                    <tr>
-                      <td colSpan={4} className="text-center text-muted py-4">
-                        No attendance yet.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
+        <BusynessCard />
+
+        <section className="card border-0 shadow-sm">
+          <div className="card-body">
+            <div className="d-flex justify-content-between align-items-center mb-2">
+              <h2 className="h4 mb-0">Recent visits</h2>
+              {attendance.length > 0 && <Link to="/attendance">See all</Link>}
             </div>
+            {attendance.length === 0 ? (
+              <p className="text-muted mb-0">Your visits show up here after your first check-in.</p>
+            ) : (
+              <ul className="row-list">
+                {attendance.slice(0, RECENT_VISITS).map((a) => (
+                  <li key={a._id}>
+                    <span className="fw-medium">{formatDate(a.date)}</span>
+                    <span className="text-muted">
+                      {a.scanResult === "granted"
+                        ? `${formatTime(a.timeIn)}${a.timeOut ? ` to ${formatTime(a.timeOut)}` : ""}`
+                        : SCAN_RESULT[a.scanResult]?.label}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
-        </div>
+        </section>
       </div>
-    </div>
+    </>
   );
 }

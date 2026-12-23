@@ -21,3 +21,8 @@ export const titleCase = (s) =>
   String(s || "")
     .replace(/_/g, " ")
     .replace(/\b\w/g, (c) => c.toUpperCase());
+
+export const formatTime = (d) =>
+  d ? new Date(d).toLocaleTimeString("en-PH", { hour: "numeric", minute: "2-digit" }) : "-";
+
+export const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;

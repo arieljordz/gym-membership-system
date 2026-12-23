@@ -1,63 +1,74 @@
-import { useEffect, useState } from "react";
 import api from "../../api/axios.js";
+import DataList from "../../components/DataList.jsx";
+import EmptyState, { LoadError } from "../../components/EmptyState.jsx";
 import Loader from "../../components/Loader.jsx";
-import { formatDate, titleCase } from "../../utils/format.js";
+import useLoad from "../../hooks/useLoad.js";
+import { formatDate, formatTime, plural } from "../../utils/format.js";
+import { SCAN_RESULT } from "../../utils/constants.js";
+
+// The API returns the latest 100 records.
+const HISTORY_LIMIT = 100;
+
+function Result({ log }) {
+  const r = SCAN_RESULT[log.scanResult] || SCAN_RESULT.not_found;
+  return <span className={`badge bg-${r.color}`}>{r.label}</span>;
+}
+
+const isThisMonth = (date) => {
+  const d = new Date(date);
+  const now = new Date();
+  return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+};
 
 export default function MyAttendance() {
-  const [loading, setLoading] = useState(true);
-  const [logs, setLogs] = useState([]);
+  const { data: logs, loading, reload } = useLoad(async () => (await api.get("/attendance/mine")).data.data);
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const res = await api.get("/attendance/mine");
-        setLogs(res.data.data);
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, []);
+  if (!logs) return loading ? <Loader /> : <LoadError what="your visits" onRetry={reload} />;
 
-  if (loading) return <Loader />;
+  if (logs.length === 0) {
+    return (
+      <>
+        <h1 className="page-title mb-3">Visits</h1>
+        <EmptyState icon="bi-calendar-check" title="No visits yet">
+          Scan your QR pass at the entrance and your visits show up here.
+        </EmptyState>
+      </>
+    );
+  }
+
+  const visits = logs.filter((a) => a.scanResult === "granted");
+  const total = logs.length < HISTORY_LIMIT ? "in total" : `in your last ${HISTORY_LIMIT} records`;
 
   return (
-    <div>
-      <h1 className="page-title mb-3">My Attendance History</h1>
-      <div className="card border-0 shadow-sm">
-        <div className="table-responsive">
-          <table className="table align-middle mb-0">
-            <thead className="table-light">
-              <tr>
-                <th>Date</th>
-                <th>Time In</th>
-                <th>Time Out</th>
-                <th>Result</th>
-              </tr>
-            </thead>
-            <tbody>
-              {logs.map((a) => (
-                <tr key={a._id}>
-                  <td>{formatDate(a.date)}</td>
-                  <td>{a.timeIn ? new Date(a.timeIn).toLocaleTimeString() : "-"}</td>
-                  <td>{a.timeOut ? new Date(a.timeOut).toLocaleTimeString() : "-"}</td>
-                  <td>
-                    <span className={`badge ${a.scanResult === "granted" ? "bg-success" : "bg-secondary"}`}>
-                      {titleCase(a.scanResult)}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-              {logs.length === 0 && (
-                <tr>
-                  <td colSpan={4} className="text-center text-muted py-4">
-                    No attendance records yet.
-                  </td>
-                </tr>
+    <>
+      <h1 className="page-title mb-1">Visits</h1>
+      <p className="text-muted">
+        {plural(visits.filter((a) => isThisMonth(a.date)).length, "visit")} this month, {visits.length} {total}
+      </p>
+      <DataList
+        label="Visits"
+        items={logs}
+        columns={[
+          { label: "Date", cell: (a) => <span className="fw-medium">{formatDate(a.date)}</span> },
+          { label: "Time in", cell: (a) => formatTime(a.timeIn) },
+          { label: "Time out", cell: (a) => formatTime(a.timeOut) },
+          { label: "Result", cell: (a) => <Result log={a} /> },
+        ]}
+        card={(a) => (
+          <div className="d-flex justify-content-between align-items-center gap-2">
+            <div>
+              <div className="fw-semibold">{formatDate(a.date)}</div>
+              {a.timeIn && (
+                <div className="text-muted small">
+                  In {formatTime(a.timeIn)}
+                  {a.timeOut && `, out ${formatTime(a.timeOut)}`}
+                </div>
               )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
+            </div>
+            <Result log={a} />
+          </div>
+        )}
+      />
+    </>
   );
 }

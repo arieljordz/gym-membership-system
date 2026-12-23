@@ -10,9 +10,10 @@ const stack = [];
 /**
  * Accessible dialog; a bottom sheet on phones. Keeps keyboard focus inside,
  * closes on Escape or a click outside, and gives focus back when it closes.
- * Pass `onSubmit` to make the body and footer one form.
+ * Pass `onSubmit` to make the body and footer one form. Sizes: sm, lg, or flow
+ * (full screen on phones).
  */
-export default function Modal({ title, onClose, onSubmit, footer, size = "", children }) {
+export default function Modal({ title, onClose, onSubmit, footer, size = "", closeOnBackdrop = true, children }) {
   const titleId = useId();
   const ref = useRef(null);
   const closeRef = useRef(onClose);
@@ -56,7 +57,7 @@ export default function Modal({ title, onClose, onSubmit, footer, size = "", chi
 
   const Body = onSubmit ? "form" : "div";
   return createPortal(
-    <div className="dialog-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="dialog-backdrop" onMouseDown={(e) => closeOnBackdrop && e.target === e.currentTarget && onClose()}>
       <div
         ref={ref}
         className={`dialog ${size ? `dialog-${size}` : ""}`}

@@ -17,3 +17,11 @@ export const SCAN_RESULT = {
 };
 
 export const PAYMENT_METHODS = ["gcash", "paymaya", "bank_transfer", "cash", "other"];
+
+export const METHOD_LABEL = {
+  gcash: "GCash",
+  paymaya: "Maya",
+  bank_transfer: "Bank transfer",
+  cash: "Cash",
+  other: "Other",
+};

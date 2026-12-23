@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { QRCodeCanvas } from "qrcode.react";
-import { formatDate, daysLeft } from "../utils/format.js";
+import { QRCodeSVG } from "qrcode.react";
+import { formatDate } from "../utils/format.js";
 
 const WINDOW_SECONDS = 30;
 // Ignore a server clock offset bigger than this: it most likely comes from a
@@ -58,6 +58,8 @@ function useLiveCode(qrPass, serverTime) {
   return state;
 }
 
+// The pass members show at the entrance. Fills the screen on phones; the code
+// stays black on white in both themes so scanners can read it.
 export default function QRCard({ qrPass, subscription, user, serverTime }) {
   const live = useLiveCode(qrPass, serverTime);
   const fixed = qrPass?.payload ? JSON.stringify(qrPass.payload) : "";
@@ -66,59 +68,55 @@ export default function QRCard({ qrPass, subscription, user, serverTime }) {
   const progress = live.secondsLeft / WINDOW_SECONDS;
 
   return (
-    <div className="card shadow-sm border-0">
-      <div className="card-body text-center">
-        <h5 className="card-title mb-1">Digital Membership Pass</h5>
-        <p className="text-muted small mb-3">
-          {live.text ? "Live code: show this screen at the entrance" : "Present this QR code at the gym entrance"}
-        </p>
-        <div className="qr-frame mx-auto mb-2" style={{ opacity: frozen ? 0.35 : 1 }}>
-          {value ? (
-            <QRCodeCanvas value={value} size={220} level="M" marginSize={2} />
-          ) : qrPass?.qrImage ? (
-            <img src={qrPass.qrImage} alt="Membership QR" width={220} />
-          ) : (
-            <div className="text-muted small p-5">QR code unavailable</div>
-          )}
+    <section className="pass" aria-label="Membership pass">
+      <div className="pass-head">
+        <div>
+          <div className="pass-name">
+            {user?.firstName} {user?.lastName}
+          </div>
+          <div>{subscription?.plan?.name}</div>
         </div>
+        <span className={`pass-status ${frozen ? "frozen" : ""}`}>{frozen ? "Frozen" : "Active"}</span>
+      </div>
+
+      <div className={`pass-code ${frozen ? "frozen" : ""}`}>
+        {value ? (
+          <QRCodeSVG value={value} level="M" marginSize={2} title="Membership QR code" />
+        ) : qrPass?.qrImage ? (
+          <img src={qrPass.qrImage} alt="Membership QR code" />
+        ) : (
+          <p className="pass-missing">
+            {live.supported
+              ? "Your code isn't available right now. Ask the front desk to check you in by name."
+              : "Your browser can't create the live code here. Open the app over https, or ask the front desk to check you in by name."}
+          </p>
+        )}
+      </div>
+
+      <div className="pass-foot">
         {live.text && (
-          <div className="d-flex align-items-center justify-content-center gap-2 small text-muted mb-2">
+          <div className="pass-timer">
             <svg width="18" height="18" viewBox="0 0 36 36" aria-hidden="true">
-              <circle cx="18" cy="18" r="15" fill="none" stroke="#e9ecef" strokeWidth="4" />
+              <circle cx="18" cy="18" r="15" fill="none" stroke="currentColor" strokeOpacity="0.25" strokeWidth="5" />
               <circle
                 cx="18"
                 cy="18"
                 r="15"
                 fill="none"
-                stroke="#ffc107"
-                strokeWidth="4"
+                stroke="var(--fz-brand)"
+                strokeWidth="5"
                 strokeDasharray={`${progress * 94.2} 94.2`}
                 transform="rotate(-90 18 18)"
               />
             </svg>
-            Refreshes in {live.secondsLeft}s · screenshots won't work
+            New code in {live.secondsLeft}s
           </div>
         )}
-        {!live.supported && !fixed && (
-          <div className="alert alert-warning small py-2">
-            Your browser can't generate the live code here. Open the app over https, or ask the front desk to check you
-            in by name.
-          </div>
-        )}
-        <h6 className="mb-0">
-          {user?.firstName} {user?.lastName}
-        </h6>
-        <div className="text-muted small">{subscription?.plan?.name}</div>
-        <div className="mt-2">
-          {frozen ? (
-            <span className="badge bg-info text-dark">Frozen</span>
-          ) : (
-            <span className="badge bg-success">Active</span>
-          )}
-          <span className="badge bg-secondary ms-1">Expires {formatDate(subscription?.endDate)}</span>
+        {live.text && <div>Screenshots won't work</div>}
+        <div>
+          Valid until <strong>{formatDate(subscription?.endDate)}</strong>
         </div>
-        <div className="mt-1 small text-muted">{daysLeft(subscription?.endDate)} day(s) remaining</div>
       </div>
-    </div>
+    </section>
   );
 }
