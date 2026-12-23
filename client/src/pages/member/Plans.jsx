@@ -6,10 +6,11 @@ import { useConfirm } from "../../components/ConfirmProvider.jsx";
 import EmptyState, { LoadError } from "../../components/EmptyState.jsx";
 import Loader from "../../components/Loader.jsx";
 import PaymentFlow from "../../components/PaymentFlow.jsx";
+import PlanCard from "../../components/PlanCard.jsx";
 import PendingNotice, { pendingState } from "../../components/PendingNotice.jsx";
 import useLoad from "../../hooks/useLoad.js";
-import { peso, formatDate, plural } from "../../utils/format.js";
-import { bestPromo, discountFor } from "../../utils/promos.js";
+import { formatDate } from "../../utils/format.js";
+import { bestPromo } from "../../utils/promos.js";
 
 const loadPlans = async () => {
   const [plans, promos, membership, subs, payments] = await Promise.all([
@@ -27,54 +28,28 @@ const loadPlans = async () => {
   };
 };
 
-function PlanCard({ plan, promo, current, disabled, renewing, onChoose }) {
-  const price = plan.price - discountFor(plan, promo);
-  return (
-    <article className={`card shadow-sm plan-card ${current ? "current" : ""}`} id={`plan-${plan._id}`}>
-      <div className="card-body d-flex flex-column">
-        <div className="d-flex justify-content-between align-items-center gap-2">
-          <h2 className="h4 mb-0">{plan.name}</h2>
-          {current && <span className="badge bg-secondary">Your plan</span>}
-        </div>
-        <div className="plan-price">
-          {peso(price)} {promo && <s className="text-muted">{peso(plan.price)}</s>}
-        </div>
-        <div className="text-muted">for {plural(plan.durationDays, "day")}</div>
-        {promo && (
-          <div className="plan-promo">
-            {promo.discountPercentage}% off with {promo.promoName}
-          </div>
-        )}
-        {plan.description && <p className="mt-3 mb-0">{plan.description}</p>}
-        <ul className="plan-features">
-          {(plan.features || []).map((f) => (
-            <li key={f}>
-              <i className="bi bi-check-lg" aria-hidden="true" />
-              {f}
-            </li>
-          ))}
-        </ul>
-        <button type="button" className="btn btn-primary w-100 mt-auto" disabled={disabled} onClick={onChoose}>
-          {renewing ? "Renew with" : "Choose"} {plan.name}
-        </button>
-      </div>
-    </article>
-  );
-}
-
 export default function Plans() {
   const confirm = useConfirm();
   const { data, loading, reload } = useLoad(loadPlans);
   // The open payment steps: { plan, promo } to start, or { subscription } to continue.
   const [flow, setFlow] = useState(null);
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const currentId = searchParams.get("plan");
+  const chosenId = searchParams.get("choose");
   const ready = Boolean(data);
 
   // Coming from a "Renew" link: bring that plan into view.
   useEffect(() => {
     if (ready && currentId) document.getElementById(`plan-${currentId}`)?.scrollIntoView({ block: "center" });
   }, [ready, currentId]);
+
+  // Picked on the public page before signing in: open it, once.
+  useEffect(() => {
+    if (!data || !chosenId) return;
+    const plan = data.plans.find((p) => p._id === chosenId);
+    if (plan && !data.pending) setFlow({ plan, promo: bestPromo(data.promos, plan._id) });
+    setSearchParams({}, { replace: true });
+  }, [data, chosenId, setSearchParams]);
 
   if (!data) return loading ? <Loader /> : <LoadError what="the plans" onRetry={reload} />;
   const { plans, promos, coverageEnd, pending } = data;
@@ -130,9 +105,16 @@ export default function Plans() {
                 plan={plan}
                 promo={promo}
                 current={plan._id === currentId}
-                renewing={Boolean(coverageEnd)}
-                disabled={Boolean(pending)}
-                onChoose={() => setFlow({ plan, promo })}
+                action={
+                  <button
+                    type="button"
+                    className="btn btn-primary w-100"
+                    disabled={Boolean(pending)}
+                    onClick={() => setFlow({ plan, promo })}
+                  >
+                    {coverageEnd ? "Renew with" : "Choose"} {plan.name}
+                  </button>
+                }
               />
             );
           })}

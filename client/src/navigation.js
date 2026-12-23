@@ -52,3 +52,13 @@ export const navFor = (role) => NAV[role] || NAV.member;
 
 // Where each role lands after signing in.
 export const homeFor = (role) => navFor(role).tabs[0].to;
+
+/**
+ * Where to go after signing in: the plan a member picked on the public page,
+ * else the page they were sent here from if their role has it, else home.
+ */
+export const afterSignIn = (role, { plan, from } = {}) => {
+  if (plan && role === "member") return `/plans?choose=${encodeURIComponent(plan)}`;
+  const allowed = navFor(role).groups.some((g) => g.links.some((l) => l.to === from?.pathname));
+  return allowed ? `${from.pathname}${from.search || ""}` : homeFor(role);
+};

@@ -1,8 +1,11 @@
 import { useState } from "react";
-import { Link, useSearchParams, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "react-toastify";
 import api, { getErrorMessage } from "../../api/axios.js";
+import AuthPage, { FormError } from "../../components/AuthPage.jsx";
+import PasswordField from "../../components/PasswordField.jsx";
 
+// Also where members registered at the front desk set their first password.
 export default function ResetPassword() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
@@ -10,66 +13,84 @@ export default function ResetPassword() {
   const email = params.get("email") || "";
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [mismatch, setMismatch] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
 
   const submit = async (e) => {
     e.preventDefault();
+    setError("");
     if (password !== confirm) {
-      toast.error("Passwords do not match");
+      setMismatch(true);
+      document.getElementById("reset-confirm").focus();
       return;
     }
-    setLoading(true);
+    setBusy(true);
     try {
-      const { data } = await api.post("/auth/reset-password", { token, email, password });
-      toast.success(data.message);
-      navigate("/login");
+      await api.post("/auth/reset-password", { token, email, password });
+      toast.success("Your new password is set. You can sign in now.");
+      navigate("/login", { state: { email } });
     } catch (err) {
-      toast.error(getErrorMessage(err));
-    } finally {
-      setLoading(false);
+      setError(getErrorMessage(err));
+      setBusy(false);
     }
   };
 
+  const footer = <Link to="/login">Back to sign in</Link>;
+  if (!token || !email) {
+    return (
+      <AuthPage title="This link isn't complete" footer={footer}>
+        <p>Open the link from your email again, or ask for a new one.</p>
+        <Link to="/forgot-password" className="btn btn-primary w-100">
+          Get a new link
+        </Link>
+      </AuthPage>
+    );
+  }
+
   return (
-    <div className="auth-wrapper">
-      <div className="auth-card card shadow-lg border-0">
-        <div className="card-body p-4 p-md-5">
-          <h1 className="page-title">Reset Password</h1>
-          {!token || !email ? (
-            <div className="alert alert-danger small">Invalid or missing reset link.</div>
-          ) : (
-            <form onSubmit={submit}>
-              <div className="mb-3">
-                <label className="form-label">New Password</label>
-                <input
-                  type="password"
-                  className="form-control"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  minLength={8}
-                />
-              </div>
-              <div className="mb-3">
-                <label className="form-label">Confirm Password</label>
-                <input
-                  type="password"
-                  className="form-control"
-                  value={confirm}
-                  onChange={(e) => setConfirm(e.target.value)}
-                  required
-                />
-              </div>
-              <button className="btn btn-primary w-100" disabled={loading}>
-                {loading ? "Resetting..." : "Reset Password"}
-              </button>
-            </form>
+    <AuthPage title="Set your password" intro={`For ${email}`} footer={footer}>
+      <form onSubmit={submit} className="d-grid gap-3">
+        <FormError>
+          {error && (
+            <>
+              {error} <Link to="/forgot-password">Get a new link</Link>
+            </>
           )}
-          <p className="text-center small mt-3 mb-0">
-            <Link to="/login">Back to login</Link>
-          </p>
-        </div>
-      </div>
-    </div>
+        </FormError>
+        {/* Tells password managers which account this is. */}
+        <input type="email" value={email} autoComplete="username" readOnly hidden />
+        <PasswordField
+          id="reset-password"
+          label="New password"
+          help="At least 8 characters, with a letter and a number."
+          value={password}
+          onChange={(e) => {
+            setPassword(e.target.value);
+            setMismatch(false);
+          }}
+          required
+          minLength={8}
+          pattern="(?=.*[A-Za-z])(?=.*[0-9]).*"
+          title="Use at least one letter and one number"
+          autoComplete="new-password"
+        />
+        <PasswordField
+          id="reset-confirm"
+          label="Confirm new password"
+          error={mismatch ? "The passwords don't match." : ""}
+          value={confirm}
+          onChange={(e) => {
+            setConfirm(e.target.value);
+            setMismatch(false);
+          }}
+          required
+          autoComplete="new-password"
+        />
+        <button className="btn btn-primary btn-lg w-100" disabled={busy}>
+          {busy ? "Saving..." : "Save password"}
+        </button>
+      </form>
+    </AuthPage>
   );
 }

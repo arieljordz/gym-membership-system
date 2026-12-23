@@ -1,15 +1,13 @@
 import { Link } from "react-router-dom";
+import AuthPage from "../components/AuthPage.jsx";
 
 export default function NotFound() {
   return (
-    <div className="auth-wrapper">
-      <div className="text-center text-white">
-        <h1 className="display-1 fw-bold">404</h1>
-        <p className="lead">Page not found.</p>
-        <Link to="/" className="btn btn-primary">
-          Go Home
-        </Link>
-      </div>
-    </div>
+    <AuthPage title="Page not found">
+      <p>The link may be old or mistyped.</p>
+      <Link to="/" className="btn btn-primary w-100">
+        Go to the home page
+      </Link>
+    </AuthPage>
   );
 }

@@ -1,133 +1,168 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { useDispatch } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "react-toastify";
-import { registerUser } from "../../features/auth/authSlice.js";
+import AuthPage, { FormError } from "../../components/AuthPage.jsx";
+import PasswordField from "../../components/PasswordField.jsx";
+import { loginUser, registerUser } from "../../features/auth/authSlice.js";
+import { afterSignIn } from "../../navigation.js";
+import { dayKey } from "../../utils/format.js";
 
 const initial = {
   firstName: "",
   lastName: "",
-  gender: "male",
-  birthdate: "",
-  contactNumber: "",
   email: "",
-  address: "",
+  contactNumber: "",
   password: "",
   confirmPassword: "",
+  gender: "",
+  birthdate: "",
+  address: "",
 };
 
 export default function Register() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const plan = params.get("plan");
+  const user = useSelector((s) => s.auth.user);
   const [form, setForm] = useState(initial);
-  const [loading, setLoading] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [mismatch, setMismatch] = useState(false);
 
-  const onChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
+  if (user) return <Navigate to={afterSignIn(user.role, { plan })} replace />;
+
+  const loginUrl = plan ? `/login?plan=${plan}` : "/login";
+  const field = (name) => ({
+    id: `register-${name}`,
+    name,
+    value: form[name],
+    onChange: (e) => {
+      setForm({ ...form, [name]: e.target.value });
+      if (name === "password" || name === "confirmPassword") setMismatch(false);
+    },
+  });
 
   const submit = async (e) => {
     e.preventDefault();
-
+    setError("");
     if (form.password !== form.confirmPassword) {
-      toast.error("Passwords do not match");
+      setMismatch(true);
+      document.getElementById("register-confirmPassword").focus();
       return;
     }
-
-    setLoading(true);
-
-    const { confirmPassword, ...payload } = form;
-
-    const res = await dispatch(registerUser(payload));
-
-    setLoading(false);
-
-    if (registerUser.fulfilled.match(res)) {
-      const data = res.payload;
-
-      toast.success(data.message || "Registration successful");
-
-      if (data.data?.emailStatus === "failed") {
-        toast.warning(
-          "Account created, but verification email could not be sent."
-        );
-      }
-
-      // if (data.data?.verifyUrl) {
-      //   toast.info("Dev mode: check server console / link to verify email.");
-      // }
-
-      navigate("/login");
-    } else {
-      toast.error(res.payload || "Registration failed");
+    setBusy(true);
+    const { confirmPassword, ...rest } = form;
+    // Leave out what wasn't filled in.
+    const res = await dispatch(registerUser(Object.fromEntries(Object.entries(rest).filter(([, v]) => v))));
+    if (registerUser.rejected.match(res)) {
+      setError(res.payload || "Couldn't create your account. Please try again.");
+      setBusy(false);
+      return;
     }
+    if (res.payload.data?.emailStatus === "failed") {
+      toast.warning("Your account is ready, but we couldn't send the email to confirm your address.");
+    } else {
+      toast.success("Your account is ready. Please confirm your email with the link we're sending you.");
+    }
+    const signedIn = await dispatch(loginUser({ email: form.email, password: form.password }));
+    if (loginUser.rejected.match(signedIn)) navigate(loginUrl, { state: { email: form.email } });
   };
 
   return (
-    <div className="auth-wrapper">
-      <div className="card shadow-lg border-0" style={{ width: "100%", maxWidth: 640 }}>
-        <div className="card-body p-4 p-md-5">
-          <div className="text-center mb-4">
-            <span className="brand-badge mb-2">
-              <i className="bi bi-person-plus" />
-            </span>
-            <h1 className="page-title mb-0">Create Your Account</h1>
-            <p className="text-muted small">Join FitZone Gym today</p>
+    <AuthPage
+      title="Join FitZone"
+      intro={plan ? "Create your account first, then pay for your plan." : "Create your account, then choose a plan."}
+      footer={
+        <>
+          Already have an account? <Link to={loginUrl}>Sign in</Link>
+        </>
+      }
+    >
+      <form onSubmit={submit}>
+        <FormError>{error}</FormError>
+        <div className="row g-3">
+          <div className="col-sm-6">
+            <label className="form-label" htmlFor="register-firstName">
+              First name
+            </label>
+            <input {...field("firstName")} className="form-control" required autoComplete="given-name" />
           </div>
-
-          <form onSubmit={submit}>
-            <div className="row g-3">
-              <div className="col-md-6">
-                <label className="form-label">First Name</label>
-                <input name="firstName" className="form-control" value={form.firstName} onChange={onChange} required />
-              </div>
-              <div className="col-md-6">
-                <label className="form-label">Last Name</label>
-                <input name="lastName" className="form-control" value={form.lastName} onChange={onChange} required />
-              </div>
-              <div className="col-md-6">
-                <label className="form-label">Gender</label>
-                <select name="gender" className="form-select" value={form.gender} onChange={onChange}>
-                  <option value="male">Male</option>
-                  <option value="female">Female</option>
-                  <option value="other">Other</option>
-                </select>
-              </div>
-              <div className="col-md-6">
-                <label className="form-label">Birthdate</label>
-                <input type="date" name="birthdate" className="form-control" value={form.birthdate} onChange={onChange} />
-              </div>
-              <div className="col-md-6">
-                <label className="form-label">Contact Number</label>
-                <input name="contactNumber" className="form-control" value={form.contactNumber} onChange={onChange} />
-              </div>
-              <div className="col-md-6">
-                <label className="form-label">Email</label>
-                <input type="email" name="email" className="form-control" value={form.email} onChange={onChange} required />
-              </div>
-              <div className="col-12">
-                <label className="form-label">Address</label>
-                <input name="address" className="form-control" value={form.address} onChange={onChange} />
-              </div>
-              <div className="col-md-6">
-                <label className="form-label">Password</label>
-                <input type="password" name="password" className="form-control" value={form.password} onChange={onChange} required minLength={8} />
-                <div className="form-text">Min 8 chars, with a letter and a number.</div>
-              </div>
-              <div className="col-md-6">
-                <label className="form-label">Confirm Password</label>
-                <input type="password" name="confirmPassword" className="form-control" value={form.confirmPassword} onChange={onChange} required />
-              </div>
-            </div>
-
-            <button className="btn btn-primary w-100 fw-semibold mt-4" disabled={loading}>
-              {loading ? "Creating account..." : "Register"}
-            </button>
-          </form>
-
-          <p className="text-center small mt-3 mb-0">
-            Already have an account? <Link to="/login">Sign in</Link>
-          </p>
+          <div className="col-sm-6">
+            <label className="form-label" htmlFor="register-lastName">
+              Last name
+            </label>
+            <input {...field("lastName")} className="form-control" required autoComplete="family-name" />
+          </div>
+          <div className="col-12">
+            <label className="form-label" htmlFor="register-email">
+              Email
+            </label>
+            <input {...field("email")} type="email" className="form-control" required autoComplete="email" />
+          </div>
+          <div className="col-12">
+            <label className="form-label" htmlFor="register-contactNumber">
+              Contact number (optional)
+            </label>
+            <input {...field("contactNumber")} type="tel" className="form-control" autoComplete="tel" />
+          </div>
+          <div className="col-12">
+            <PasswordField
+              {...field("password")}
+              label="Password"
+              help="At least 8 characters, with a letter and a number."
+              required
+              minLength={8}
+              pattern="(?=.*[A-Za-z])(?=.*[0-9]).*"
+              title="Use at least one letter and one number"
+              autoComplete="new-password"
+            />
+          </div>
+          <div className="col-12">
+            <PasswordField
+              {...field("confirmPassword")}
+              label="Confirm password"
+              error={mismatch ? "The passwords don't match." : ""}
+              required
+              autoComplete="new-password"
+            />
+          </div>
         </div>
-      </div>
-    </div>
+
+        <details className="mt-3">
+          <summary>More about you (optional)</summary>
+          <div className="row g-3 mt-0">
+            <div className="col-sm-6">
+              <label className="form-label" htmlFor="register-gender">
+                Gender
+              </label>
+              <select {...field("gender")} className="form-select">
+                <option value="">Prefer not to say</option>
+                <option value="male">Male</option>
+                <option value="female">Female</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
+            <div className="col-sm-6">
+              <label className="form-label" htmlFor="register-birthdate">
+                Birthdate
+              </label>
+              <input {...field("birthdate")} type="date" max={dayKey()} className="form-control" autoComplete="bday" />
+            </div>
+            <div className="col-12">
+              <label className="form-label" htmlFor="register-address">
+                Address
+              </label>
+              <input {...field("address")} className="form-control" autoComplete="street-address" />
+            </div>
+          </div>
+        </details>
+
+        <button className="btn btn-primary btn-lg w-100 mt-4" disabled={busy}>
+          {busy ? "Creating your account..." : "Create account"}
+        </button>
+      </form>
+    </AuthPage>
   );
 }

@@ -1,60 +1,66 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { toast } from "react-toastify";
 import api, { getErrorMessage } from "../../api/axios.js";
+import AuthPage, { FormError } from "../../components/AuthPage.jsx";
 
 export default function ForgotPassword() {
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
 
   const submit = async (e) => {
     e.preventDefault();
-    setLoading(true);
+    setBusy(true);
+    setError("");
     try {
-      const { data } = await api.post("/auth/forgot-password", { email });
-      toast.success(data.message);
+      await api.post("/auth/forgot-password", { email });
       setSent(true);
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      setError(getErrorMessage(err));
     } finally {
-      setLoading(false);
+      setBusy(false);
     }
   };
 
   return (
-    <div className="auth-wrapper">
-      <div className="auth-card card shadow-lg border-0">
-        <div className="card-body p-4 p-md-5">
-          <h1 className="page-title">Forgot Password</h1>
-          <p className="text-muted small">Enter your email and we will send a reset link.</p>
-          {sent ? (
-            <div className="alert alert-success small">
-              If that email exists, a reset link has been sent. In dev mode the link is logged to the
-              server console.
-            </div>
-          ) : (
-            <form onSubmit={submit}>
-              <div className="mb-3">
-                <label className="form-label">Email</label>
-                <input
-                  type="email"
-                  className="form-control"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                />
-              </div>
-              <button className="btn btn-primary w-100" disabled={loading}>
-                {loading ? "Sending..." : "Send Reset Link"}
-              </button>
-            </form>
-          )}
-          <p className="text-center small mt-3 mb-0">
-            <Link to="/login">Back to login</Link>
+    <AuthPage
+      title={sent ? "Check your email" : "Reset your password"}
+      intro={sent ? "" : "We'll email you a link to set a new one."}
+      footer={<Link to="/login">Back to sign in</Link>}
+    >
+      {sent ? (
+        <div role="status">
+          <p>
+            If <strong className="text-break">{email}</strong> has an account, a link to set a new password is on its way.
           </p>
+          <p className="text-muted">Nothing after a few minutes? Check your spam folder.</p>
+          <button type="button" className="btn btn-outline-secondary w-100" onClick={() => setSent(false)}>
+            Use another email
+          </button>
         </div>
-      </div>
-    </div>
+      ) : (
+        <form onSubmit={submit} className="d-grid gap-3">
+          <FormError>{error}</FormError>
+          <div>
+            <label className="form-label" htmlFor="forgot-email">
+              Email
+            </label>
+            <input
+              id="forgot-email"
+              type="email"
+              className="form-control"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+              autoComplete="email"
+            />
+          </div>
+          <button className="btn btn-primary btn-lg w-100" disabled={busy}>
+            {busy ? "Sending..." : "Email me a link"}
+          </button>
+        </form>
+      )}
+    </AuthPage>
   );
 }
