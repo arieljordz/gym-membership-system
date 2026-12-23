@@ -126,9 +126,9 @@ Open **http://localhost:5173**.
 
 | Role   | Email              | Password      |
 |--------|--------------------|---------------|
-| Admin  | arieljordz@gmail.com    | Admin@12345   |
-| Staff  | apsueno@gmail.com    | Staff@12345   |
-| Member | suenoariel@gmail.com   | Member@123    |
+| Admin  | admin@demo.test    | Admin@12345   |
+| Staff  | staff@demo.test    | Staff@12345   |
+| Member | member@demo.test   | Member@12345  |
 
 > John already has an **active** membership with an approved payment, an issued QR pass,
 > and sample attendance logs — perfect for testing the scanner and dashboards.

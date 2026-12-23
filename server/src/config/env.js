@@ -45,7 +45,7 @@ const env = {
     apiSecret: process.env.CLOUDINARY_API_SECRET || "",
   },
   admin: {
-    email: process.env.ADMIN_EMAIL || "arieljordz@gmail.com",
+    email: process.env.ADMIN_EMAIL || "admin@demo.test",
     password: process.env.ADMIN_PASSWORD || "Admin@12345",
   },
   // Shown on receipts and emails.

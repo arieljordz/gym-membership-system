@@ -73,14 +73,14 @@ const run = async () => {
   const staff = await User.create({
     firstName: "Front",
     lastName: "Desk",
-    email: "apsueno@gmail.com",
+    email: "staff@demo.test",
     password: "Staff@12345",
     role: "staff",
     gender: "other",
     isEmailVerified: true,
   });
   const members = await User.create([
-    { firstName: "John", lastName: "Doe", email: "suenoariel@gmail.com", password: "Member@123", role: "member", gender: "male", contactNumber: "09170000001", address: "Quezon City", isEmailVerified: true },
+    { firstName: "John", lastName: "Doe", email: "member@demo.test", password: "Member@12345", role: "member", gender: "male", contactNumber: "09170000001", address: "Quezon City", isEmailVerified: true },
     { firstName: "Jane", lastName: "Smith", email: "jane@example.com", password: "Member@123", role: "member", gender: "female", contactNumber: "09170000002", address: "Makati City", isEmailVerified: true },
     { firstName: "Mark", lastName: "Reyes", email: "mark@example.com", password: "Member@123", role: "member", gender: "male", isEmailVerified: true },
   ]);
@@ -144,8 +144,8 @@ const run = async () => {
   logger.info("===========================================");
   logger.info("Seed complete! Demo credentials:");
   logger.info(`  Admin  : ${env.admin.email} / ${env.admin.password}`);
-  logger.info("  Staff  : apsueno@gmail.com / Staff@12345");
-  logger.info("  Member : suenoariel@gmail.com / Member@123");
+  logger.info("  Staff  : staff@demo.test / Staff@12345");
+  logger.info("  Member : member@demo.test / Member@12345");
   logger.info("===========================================");
 
   await mongoose.connection.close();
