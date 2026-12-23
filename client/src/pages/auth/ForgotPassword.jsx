@@ -51,6 +51,7 @@ export default function ForgotPassword() {
             <input
               id="forgot-email"
               type="email"
+              placeholder="name@example.com"
               className="form-control"
               value={email}
               onChange={(e) => setEmail(e.target.value)}

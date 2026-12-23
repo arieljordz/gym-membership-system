@@ -62,7 +62,7 @@ function NewMemberForm({ onRegistered }) {
         <label className="form-label" htmlFor="new-email">
           Email
         </label>
-        <input {...field("email")} type="email" required aria-describedby="new-email-help" />
+        <input {...field("email")} type="email" placeholder="name@example.com" required aria-describedby="new-email-help" />
         <div className="form-text" id="new-email-help">
           We'll email them a link to set their own password.
         </div>

@@ -100,7 +100,7 @@ export default function Register() {
             <label className="form-label" htmlFor="register-email">
               Email
             </label>
-            <input {...field("email")} type="email" className="form-control" required autoComplete="email" />
+            <input {...field("email")} type="email" placeholder="name@example.com" className="form-control" required autoComplete="email" />
           </div>
           <div className="col-12">
             <label className="form-label" htmlFor="register-contactNumber">

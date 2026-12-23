@@ -54,6 +54,7 @@ export default function Login() {
           <input
             id="login-email"
             type="email"
+            placeholder="name@example.com"
             name="email"
             className="form-control"
             value={form.email}
