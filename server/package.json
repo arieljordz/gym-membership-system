@@ -20,22 +20,38 @@
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "exceljs": "^4.4.0",
-    "express": "^4.21.2",
+    "express": "^4.22.3",
     "express-rate-limit": "^7.4.1",
     "express-validator": "^7.2.0",
     "helmet": "^8.0.0",
     "jsonwebtoken": "^9.0.2",
-    "mongoose": "^8.9.3",
+    "mongoose": "^9.13.6",
     "morgan": "^1.10.0",
     "multer": "^1.4.5-lts.1",
-    "node-cron": "^3.0.3",
-    "nodemailer": "^6.9.16",
+    "node-cron": "^4.6.0",
+    "nodemailer": "^11.1.0",
     "pdfkit": "^0.15.1",
     "qrcode": "^1.5.4"
   },
   "devDependencies": {
     "nodemon": "^3.1.9"
   },
-  "engines": { "node": ">=18" },
-  "license": "MIT"
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "license": "MIT",
+  "overrides": {
+    "exceljs": {
+      "unzipper": "^0.12.5",
+      "uuid": "^11.1.1"
+    },
+    "nodemon": {
+      "minimatch": "^11.0.22"
+    }
+  },
+  "resolutions": {
+    "exceljs/unzipper": "^0.12.5",
+    "exceljs/uuid": "^11.1.1",
+    "nodemon/minimatch": "^11.0.22"
+  }
 }

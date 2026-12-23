@@ -164,7 +164,7 @@ export const approvePayment = asyncHandler(async (req, res) => {
       $set: { status: "approved", reviewedBy: req.user._id, reviewedAt: new Date() },
       $unset: { rejectionReason: "" },
     },
-    { new: true }
+    { returnDocument: "after" }
   ).populate("member");
   if (!payment) throw ApiError.conflict("Payment was already reviewed");
 
@@ -201,7 +201,7 @@ export const rejectPayment = asyncHandler(async (req, res) => {
         rejectionReason: reason,
       },
     },
-    { new: true }
+    { returnDocument: "after" }
   ).populate("member");
   if (!payment) {
     const exists = await Payment.findById(req.params.id).select("status");

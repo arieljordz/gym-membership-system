@@ -55,7 +55,7 @@ export const generateQrPassForSubscription = async (subscription, member) => {
       active: true,
       secret: randomToken(32),
     },
-    { upsert: true, new: true, setDefaultsOnInsert: true }
+    { upsert: true, returnDocument: "after", setDefaultsOnInsert: true }
   );
 };
 
@@ -69,7 +69,7 @@ export const ensurePassSecret = async (passId) => {
   const updated = await QRPass.findOneAndUpdate(
     { _id: passId, secret: { $exists: false } },
     { $set: { secret } },
-    { new: true }
+    { returnDocument: "after" }
   ).select("+secret");
   return updated ? updated.secret : (await QRPass.findById(passId).select("+secret")).secret;
 };
@@ -106,7 +106,7 @@ export const activateSubscription = async (subscription) => {
   const updated = await Subscription.findOneAndUpdate(
     { _id: subscription._id, status: "pending" },
     { $set: { startDate: start, endDate: end, status: "active" } },
-    { new: true }
+    { returnDocument: "after" }
   );
   if (!updated) return null;
 
@@ -187,7 +187,7 @@ export const freezeSubscription = async (subscriptionId, { until, reason, by } =
   const sub = await Subscription.findOneAndUpdate(
     { _id: subscriptionId, status: "active", startDate: { $lte: now }, endDate: { $gt: now } },
     { $set: set },
-    { new: true }
+    { returnDocument: "after" }
   );
   if (!sub) {
     const existing = await Subscription.findById(subscriptionId).select("status startDate");
@@ -220,7 +220,7 @@ export const resumeSubscription = async (subscriptionId, { at } = {}) => {
       $unset: { frozenAt: "", frozenUntil: "", freezeReason: "", frozenBy: "" },
       $push: { freezes: { start: sub.frozenAt, end, reason: sub.freezeReason, frozenBy: sub.frozenBy } },
     },
-    { new: true }
+    { returnDocument: "after" }
   );
   if (!updated) throw ApiError.conflict("Membership was changed by someone else; reload and try again");
 
@@ -233,9 +233,11 @@ export const resumeSubscription = async (subscriptionId, { at } = {}) => {
   }).select("_id");
   const shiftedIds = later.map((s) => s._id);
   if (shiftMs && shiftedIds.length) {
-    await Subscription.updateMany({ _id: { $in: shiftedIds } }, [
-      { $set: { startDate: { $add: ["$startDate", shiftMs] }, endDate: { $add: ["$endDate", shiftMs] } } },
-    ]);
+    await Subscription.updateMany(
+      { _id: { $in: shiftedIds } },
+      [{ $set: { startDate: { $add: ["$startDate", shiftMs] }, endDate: { $add: ["$endDate", shiftMs] } } }],
+      { updatePipeline: true }
+    );
   }
   // QR passes show the expiry date; scanning always checks the subscription itself.
   const affected = await Subscription.find({ _id: { $in: [sub._id, ...shiftedIds] } }).select("endDate");
@@ -262,7 +264,7 @@ export const assignReceiptNumber = async (paymentId) => {
   const updated = await Payment.findOneAndUpdate(
     { _id: paymentId, receiptNumber: { $exists: false } },
     { $set: { receiptNumber } },
-    { new: true }
+    { returnDocument: "after" }
   );
   // Lost a race with another request: use the number it assigned.
   return updated ? updated.receiptNumber : (await Payment.findById(paymentId).select("receiptNumber")).receiptNumber;

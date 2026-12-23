@@ -37,7 +37,7 @@ export const createPromo = asyncHandler(async (req, res) => {
 
 export const updatePromo = asyncHandler(async (req, res) => {
   const promo = await Promotion.findByIdAndUpdate(req.params.id, req.body, {
-    new: true,
+    returnDocument: "after",
     runValidators: true,
   });
   if (!promo) throw ApiError.notFound("Promotion not found");

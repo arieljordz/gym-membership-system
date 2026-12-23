@@ -13,7 +13,7 @@ export const markRead = asyncHandler(async (req, res) => {
   const n = await Notification.findOneAndUpdate(
     { _id: req.params.id, user: req.user._id },
     { isRead: true },
-    { new: true }
+    { returnDocument: "after" }
   );
   if (!n) throw ApiError.notFound("Notification not found");
   sendSuccess(res, { message: "Marked as read", data: n });

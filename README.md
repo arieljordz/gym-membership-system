@@ -98,7 +98,7 @@ gym-membership-system/
 ## 🚀 Getting Started
 
 ### Prerequisites
-- Node.js 18+ (tested on v22)
+- Node.js 20.19+ (tested on v22)
 - MongoDB running locally (`mongodb://127.0.0.1:27017`) or a MongoDB Atlas URI
 
 ### 1. Backend

@@ -124,8 +124,9 @@ test("frozen membership: entry denied, then resume extends it and the queued ren
 
 test("auto-resume extends by the planned freeze length", async () => {
   const sub = await t.models.Subscription.findById(first.sub._id);
-  const frozenAt = new Date(Date.now() - 10 * DAY);
-  const frozenUntil = new Date(Date.now() - 3 * DAY); // planned 7 days, job runs late
+  const now = Date.now(); // read once, so the freeze is exactly 7 days
+  const frozenAt = new Date(now - 10 * DAY);
+  const frozenUntil = new Date(now - 3 * DAY); // planned 7 days, job runs late
   await t.models.Subscription.updateOne({ _id: sub._id }, { status: "frozen", frozenAt, frozenUntil });
 
   const resumed = await scheduler.resumeDueFreezes();

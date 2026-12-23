@@ -25,7 +25,7 @@ export const createPlan = asyncHandler(async (req, res) => {
 
 export const updatePlan = asyncHandler(async (req, res) => {
   const plan = await MembershipPlan.findByIdAndUpdate(req.params.id, req.body, {
-    new: true,
+    returnDocument: "after",
     runValidators: true,
   });
   if (!plan) throw ApiError.notFound("Plan not found");

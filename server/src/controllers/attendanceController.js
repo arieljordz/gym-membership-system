@@ -109,7 +109,7 @@ const admit = async ({ req, res, member, sub, pass, method }) => {
       timeOut: null,
     },
     { $set: { timeOut: now } },
-    { sort: { timeIn: -1 }, new: true }
+    { sort: { timeIn: -1 }, returnDocument: "after" }
   );
   let action = "checkout";
 
