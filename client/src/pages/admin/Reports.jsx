@@ -2,81 +2,104 @@ import { useState } from "react";
 import { toast } from "react-toastify";
 import { getErrorMessage } from "../../api/axios.js";
 import { downloadFile } from "../../utils/download.js";
-
-const today = new Date().toISOString().slice(0, 10);
-const firstOfMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().slice(0, 10);
+import { dayKey } from "../../utils/format.js";
 
 const REPORTS = [
-  { key: "membership", title: "Membership Report", icon: "bi-people", desc: "New, active, expired and cancelled memberships in the period." },
-  { key: "revenue", title: "Revenue Report", icon: "bi-cash-stack", desc: "Approved payments and revenue totals grouped by day." },
-  { key: "attendance", title: "Attendance Report", icon: "bi-calendar-check", desc: "Gym check-ins and scan outcomes in the period." },
+  { key: "membership", title: "Membership", icon: "bi-people", desc: "New, active, expired and cancelled memberships." },
+  { key: "revenue", title: "Revenue", icon: "bi-cash-stack", desc: "Approved payments, with totals for each day." },
+  { key: "attendance", title: "Attendance", icon: "bi-calendar-check", desc: "Check-ins and refused scans." },
 ];
 
-export default function Reports() {
-  const [range, setRange] = useState({ dateFrom: firstOfMonth, dateTo: today });
-  const [busy, setBusy] = useState("");
+const thisMonth = () => {
+  const today = dayKey();
+  return { dateFrom: `${today.slice(0, 8)}01`, dateTo: today };
+};
 
-  const run = async (key, format) => {
-    setBusy(`${key}-${format}`);
+export default function Reports() {
+  const [range, setRange] = useState(thisMonth);
+  const [busy, setBusy] = useState("");
+  const wrongOrder = Boolean(range.dateFrom && range.dateTo && range.dateFrom > range.dateTo);
+
+  const run = async (report, format) => {
+    setBusy(`${report.key}-${format}`);
     try {
       const params = new URLSearchParams({ format });
       if (range.dateFrom) params.set("dateFrom", range.dateFrom);
       if (range.dateTo) params.set("dateTo", range.dateTo);
-      const ext = format === "excel" ? "xlsx" : "pdf";
-      await downloadFile(`/reports/${key}?${params.toString()}`, `${key}-report.${ext}`);
-      toast.success(`${key} report downloaded`);
-    } catch (err) {
-      toast.error(getErrorMessage(err));
+      await downloadFile(`/reports/${report.key}?${params}`, `${report.key}-report.${format === "excel" ? "xlsx" : "pdf"}`);
+      toast.success(`${report.title} report downloaded`);
+    } catch (e) {
+      toast.error(getErrorMessage(e));
     } finally {
       setBusy("");
     }
   };
 
-  return (
-    <div>
-      <h1 className="page-title mb-3">Reports</h1>
+  const button = (report, format, label, icon) => (
+    <button
+      type="button"
+      className="btn btn-outline-secondary flex-fill"
+      disabled={Boolean(busy) || wrongOrder}
+      onClick={() => run(report, format)}
+      aria-label={`${report.title} report, ${label}`}
+    >
+      <i className={`bi ${icon} me-2`} aria-hidden="true" />
+      {busy === `${report.key}-${format}` ? "Preparing..." : label}
+    </button>
+  );
 
-      <div className="card border-0 shadow-sm mb-4">
-        <div className="card-body row g-3 align-items-end">
-          <div className="col-md-4">
-            <label className="form-label">From</label>
-            <input type="date" className="form-control" value={range.dateFrom} onChange={(e) => setRange({ ...range, dateFrom: e.target.value })} />
-          </div>
-          <div className="col-md-4">
-            <label className="form-label">To</label>
-            <input type="date" className="form-control" value={range.dateTo} onChange={(e) => setRange({ ...range, dateTo: e.target.value })} />
-          </div>
-          <div className="col-md-4 text-muted small">
-            Pick a date range, then export any report below as Excel or PDF.
-          </div>
+  return (
+    <>
+      <h1 className="page-title mb-3">Reports</h1>
+      <div className="filters">
+        <div>
+          <label className="form-label" htmlFor="report-from">
+            From
+          </label>
+          <input
+            id="report-from"
+            type="date"
+            className="form-control"
+            value={range.dateFrom}
+            max={range.dateTo}
+            onChange={(e) => setRange({ ...range, dateFrom: e.target.value })}
+          />
+        </div>
+        <div>
+          <label className="form-label" htmlFor="report-to">
+            To
+          </label>
+          <input
+            id="report-to"
+            type="date"
+            className="form-control"
+            value={range.dateTo}
+            min={range.dateFrom}
+            onChange={(e) => setRange({ ...range, dateTo: e.target.value })}
+          />
         </div>
       </div>
+      {wrongOrder && <p role="alert">The "From" date is after the "To" date.</p>}
 
       <div className="row g-3">
         {REPORTS.map((r) => (
-          <div className="col-md-4" key={r.key}>
-            <div className="card border-0 shadow-sm h-100">
+          <div className="col-md-6 col-xl-4" key={r.key}>
+            <section className="card border-0 shadow-sm h-100">
               <div className="card-body d-flex flex-column">
-                <div className="d-flex align-items-center mb-2">
-                  <i className={`bi ${r.icon} fs-3 text-warning me-2`} />
-                  <h5 className="mb-0">{r.title}</h5>
-                </div>
-                <p className="text-muted small flex-grow-1">{r.desc}</p>
+                <h2 className="h4 mb-1">
+                  <i className={`bi ${r.icon} me-2`} aria-hidden="true" />
+                  {r.title}
+                </h2>
+                <p className="text-muted flex-grow-1">{r.desc}</p>
                 <div className="d-flex gap-2">
-                  <button className="btn btn-outline-success btn-sm flex-fill" disabled={busy === `${r.key}-excel`} onClick={() => run(r.key, "excel")}>
-                    <i className="bi bi-file-earmark-excel me-1" />
-                    {busy === `${r.key}-excel` ? "..." : "Excel"}
-                  </button>
-                  <button className="btn btn-outline-danger btn-sm flex-fill" disabled={busy === `${r.key}-pdf`} onClick={() => run(r.key, "pdf")}>
-                    <i className="bi bi-file-earmark-pdf me-1" />
-                    {busy === `${r.key}-pdf` ? "..." : "PDF"}
-                  </button>
+                  {button(r, "excel", "Excel", "bi-file-earmark-excel")}
+                  {button(r, "pdf", "PDF", "bi-file-earmark-pdf")}
                 </div>
               </div>
-            </div>
+            </section>
           </div>
         ))}
       </div>
-    </div>
+    </>
   );
 }

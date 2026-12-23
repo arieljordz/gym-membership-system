@@ -1,71 +1,157 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "react-toastify";
 import api, { getErrorMessage } from "../../api/axios.js";
 import { useConfirm } from "../../components/ConfirmProvider.jsx";
+import DataList from "../../components/DataList.jsx";
+import EmptyState, { LoadError } from "../../components/EmptyState.jsx";
+import ItemActions from "../../components/ItemActions.jsx";
 import Loader from "../../components/Loader.jsx";
 import Modal from "../../components/Modal.jsx";
-import { formatDate } from "../../utils/format.js";
+import useLoad from "../../hooks/useLoad.js";
+import { dayKey, formatDate } from "../../utils/format.js";
 
-const today = new Date().toISOString().slice(0, 10);
-const empty = { promoName: "", code: "", discountPercentage: 10, startDate: today, endDate: today, status: "active", description: "" };
+// Whether members get the promo today, which also depends on its dates.
+const stateOf = (p) => {
+  const now = Date.now();
+  if (p.status !== "active") return { label: "Off", color: "secondary" };
+  if (new Date(p.endDate).getTime() < now) return { label: "Ended", color: "secondary" };
+  if (new Date(p.startDate).getTime() > now) return { label: "Scheduled", color: "info" };
+  return { label: "Live", color: "success" };
+};
+const State = ({ promo }) => {
+  const { label, color } = stateOf(promo);
+  return <span className={`badge bg-${color}`}>{label}</span>;
+};
+const dates = (p) => `${formatDate(p.startDate)} to ${formatDate(p.endDate)}`;
+const plansOf = (p) => (p.appliesToPlans?.length ? p.appliesToPlans.map((x) => x.name).join(", ") : "All plans");
 
-export default function ManagePromos() {
-  const confirm = useConfirm();
-  const [loading, setLoading] = useState(true);
-  const [promos, setPromos] = useState([]);
-  const [show, setShow] = useState(false);
-  const [editing, setEditing] = useState(null);
-  const [form, setForm] = useState(empty);
-
-  const load = async () => {
-    const { data } = await api.get("/promos?all=true");
-    setPromos(data.data);
-  };
-  useEffect(() => {
-    load().finally(() => setLoading(false));
-  }, []);
-
-  const openCreate = () => {
-    setEditing(null);
-    setForm(empty);
-    setShow(true);
-  };
-  const openEdit = (p) => {
-    setEditing(p);
-    setForm({
-      promoName: p.promoName,
-      code: p.code || "",
-      discountPercentage: p.discountPercentage,
-      startDate: String(p.startDate).slice(0, 10),
-      endDate: String(p.endDate).slice(0, 10),
-      status: p.status,
-      description: p.description || "",
-    });
-    setShow(true);
-  };
+function PromoForm({ promo, onClose, onSaved }) {
+  const [form, setForm] = useState({
+    promoName: promo?.promoName || "",
+    code: promo?.code || "",
+    discountPercentage: promo?.discountPercentage ?? 10,
+    startDate: dayKey(promo?.startDate),
+    endDate: dayKey(promo?.endDate),
+    status: promo?.status || "active",
+    description: promo?.description || "",
+  });
+  const [busy, setBusy] = useState(false);
+  const field = (name) => ({
+    id: `promo-${name}`,
+    className: "form-control",
+    value: form[name],
+    onChange: (e) => setForm({ ...form, [name]: e.target.value }),
+  });
 
   const save = async (e) => {
     e.preventDefault();
-    const payload = { ...form, discountPercentage: Number(form.discountPercentage) };
+    setBusy(true);
+    const body = {
+      ...form,
+      discountPercentage: Number(form.discountPercentage),
+      // Whole local days. A bare date would mean 8 AM in the Philippines, which
+      // ends the promo on the morning of its last day.
+      startDate: new Date(`${form.startDate}T00:00:00`).toISOString(),
+      endDate: new Date(`${form.endDate}T23:59:59.999`).toISOString(),
+    };
     try {
-      if (editing) await api.patch(`/promos/${editing._id}`, payload);
-      else await api.post("/promos", payload);
-      toast.success(`Promo ${editing ? "updated" : "created"}`);
-      setShow(false);
-      load();
+      if (promo) await api.patch(`/promos/${promo._id}`, body);
+      else await api.post("/promos", body);
+      toast.success(promo ? "Promo saved" : "Promo added");
+      onSaved();
     } catch (err) {
       toast.error(getErrorMessage(err));
+      setBusy(false);
     }
   };
 
+  return (
+    <Modal
+      title={promo ? "Edit promo" : "Add promo"}
+      onClose={onClose}
+      onSubmit={save}
+      closeOnBackdrop={false}
+      footer={
+        <>
+          <button type="button" className="btn btn-outline-secondary" onClick={onClose}>
+            Cancel
+          </button>
+          <button className="btn btn-primary" disabled={busy}>
+            {busy ? "Saving..." : promo ? "Save changes" : "Add promo"}
+          </button>
+        </>
+      }
+    >
+      <div className="row g-3">
+        <div className="col-12">
+          <label className="form-label" htmlFor="promo-promoName">
+            Name
+          </label>
+          <input {...field("promoName")} required data-autofocus="" />
+        </div>
+        <div className="col-6">
+          <label className="form-label" htmlFor="promo-discountPercentage">
+            Discount (%)
+          </label>
+          <input {...field("discountPercentage")} type="number" min="0" max="100" step="any" required />
+        </div>
+        <div className="col-6">
+          <label className="form-label" htmlFor="promo-code">
+            Code (optional)
+          </label>
+          <input {...field("code")} autoCapitalize="characters" autoComplete="off" />
+        </div>
+        <div className="col-sm-6">
+          <label className="form-label" htmlFor="promo-startDate">
+            First day
+          </label>
+          <input {...field("startDate")} type="date" required />
+        </div>
+        <div className="col-sm-6">
+          <label className="form-label" htmlFor="promo-endDate">
+            Last day
+          </label>
+          <input {...field("endDate")} type="date" min={form.startDate} required />
+        </div>
+        <div className="col-12">
+          <label className="form-label" htmlFor="promo-description">
+            Description (optional)
+          </label>
+          <input {...field("description")} />
+        </div>
+        <div className="col-12">
+          <label className="form-label" htmlFor="promo-status">
+            Status
+          </label>
+          <select {...field("status")} className="form-select">
+            <option value="active">On</option>
+            <option value="inactive">Off</option>
+          </select>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+export default function ManagePromos() {
+  const confirm = useConfirm();
+  const { data: promos, loading, reload } = useLoad(async () => (await api.get("/promos?all=true")).data.data);
+  const [editing, setEditing] = useState(null); // a promo, or {} for a new one
+
+  if (!promos) return loading ? <Loader /> : <LoadError what="the promos" onRetry={reload} />;
+
   const toggle = async (p) => {
-    await api.patch(`/promos/${p._id}/toggle`);
-    load();
+    try {
+      await api.patch(`/promos/${p._id}/toggle`);
+      reload();
+    } catch (e) {
+      toast.error(getErrorMessage(e));
+    }
   };
   const remove = async (p) => {
     const ok = await confirm({
       title: `Delete "${p.promoName}"?`,
-      message: "This can't be undone. To stop offering it but keep it, deactivate it instead.",
+      message: "This can't be undone. To stop offering it but keep it, switch it off instead.",
       confirmLabel: "Delete promo",
       danger: true,
     });
@@ -73,118 +159,86 @@ export default function ManagePromos() {
     try {
       await api.delete(`/promos/${p._id}`);
       toast.success("Promo deleted");
-      load();
-    } catch (err) {
-      toast.error(getErrorMessage(err));
+      reload();
+    } catch (e) {
+      toast.error(getErrorMessage(e));
     }
   };
-
-  if (loading) return <Loader />;
+  const actions = (p) => (
+    <ItemActions
+      name={p.promoName}
+      on={p.status === "active"}
+      onToggle={() => toggle(p)}
+      onEdit={() => setEditing(p)}
+      onDelete={() => remove(p)}
+    />
+  );
 
   return (
-    <div>
-      <div className="d-flex justify-content-between align-items-center mb-3">
+    <>
+      <div className="page-head">
         <h1 className="page-title mb-0">Promotions</h1>
-        <button className="btn btn-primary" onClick={openCreate}>
-          <i className="bi bi-plus-lg me-1" /> Add Promo
+        <button type="button" className="btn btn-primary" onClick={() => setEditing({})}>
+          <i className="bi bi-plus-lg me-2" aria-hidden="true" />
+          Add promo
         </button>
       </div>
-
-      <div className="card border-0 shadow-sm">
-        <div className="table-responsive">
-          <table className="table align-middle mb-0">
-            <thead className="table-light">
-              <tr>
-                <th>Name</th>
-                <th>Code</th>
-                <th>Discount</th>
-                <th>Window</th>
-                <th>Status</th>
-                <th className="text-end">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {promos.map((p) => (
-                <tr key={p._id}>
-                  <td>
-                    <div className="fw-semibold">{p.promoName}</div>
-                    <small className="text-muted">{p.description}</small>
-                  </td>
-                  <td>{p.code || "-"}</td>
-                  <td>{p.discountPercentage}%</td>
-                  <td className="small">
-                    {formatDate(p.startDate)} - {formatDate(p.endDate)}
-                  </td>
-                  <td>
-                    <span className={`badge bg-${p.status === "active" ? "success" : "secondary"}`}>{p.status}</span>
-                  </td>
-                  <td className="text-end">
-                    <button className="btn btn-sm btn-outline-secondary me-1" onClick={() => toggle(p)} aria-label={`${p.status === "active" ? "Deactivate" : "Activate"} ${p.promoName}`}>
-                      <i className={`bi ${p.status === "active" ? "bi-toggle-on" : "bi-toggle-off"}`} />
-                    </button>
-                    <button className="btn btn-sm btn-outline-secondary me-1" onClick={() => openEdit(p)} aria-label={`Edit ${p.promoName}`}>
-                      <i className="bi bi-pencil" />
-                    </button>
-                    <button className="btn btn-sm btn-outline-danger" onClick={() => remove(p)} aria-label={`Delete ${p.promoName}`}>
-                      <i className="bi bi-trash" />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {show && (
-        <Modal
-          title={editing ? "Edit promo" : "Add promo"}
-          onClose={() => setShow(false)}
-          onSubmit={save}
-          footer={
+      {promos.length === 0 ? (
+        <EmptyState icon="bi-tags" title="No promos yet">
+          Live promos are applied automatically when members buy a plan.
+        </EmptyState>
+      ) : (
+        <DataList
+          label="Promotions"
+          items={promos}
+          columns={[
+            {
+              label: "Name",
+              cell: (p) => (
+                <>
+                  <div className="fw-semibold">{p.promoName}</div>
+                  <div className="small text-muted">{p.description}</div>
+                </>
+              ),
+            },
+            { label: "Discount", cell: (p) => `${p.discountPercentage}%` },
+            { label: "Code", hideBelow: "lg", cell: (p) => p.code || "-" },
+            { label: "Dates", hideBelow: "lg", cell: dates },
+            { label: "Plans", hideBelow: "xl", cell: plansOf },
+            { label: "Status", cell: (p) => <State promo={p} /> },
+            { label: "Actions", className: "text-end", cell: actions },
+          ]}
+          card={(p) => (
             <>
-              <button type="button" className="btn btn-outline-secondary" onClick={() => setShow(false)}>
-                Cancel
-              </button>
-              <button className="btn btn-primary">{editing ? "Save changes" : "Create promo"}</button>
+              <div className="d-flex justify-content-between gap-3">
+                <div className="min-w-0">
+                  <div className="fw-semibold">{p.promoName}</div>
+                  <div className="small text-muted">
+                    {p.code ? `Code ${p.code} · ` : ""}
+                    {plansOf(p)}
+                  </div>
+                  <div className="small text-muted">{dates(p)}</div>
+                </div>
+                <div className="text-end">
+                  <div className="fw-semibold mb-1">{p.discountPercentage}%</div>
+                  <State promo={p} />
+                </div>
+              </div>
+              <div className="mt-2">{actions(p)}</div>
             </>
-          }
-        >
-          <div className="row g-3">
-            <div className="col-md-8">
-              <label className="form-label" htmlFor="promo-field-1">Promo Name</label>
-              <input id="promo-field-1" className="form-control" value={form.promoName} onChange={(e) => setForm({ ...form, promoName: e.target.value })} required />
-            </div>
-            <div className="col-md-4">
-              <label className="form-label" htmlFor="promo-field-2">Code</label>
-              <input id="promo-field-2" className="form-control" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} />
-            </div>
-            <div className="col-md-4">
-              <label className="form-label" htmlFor="promo-field-3">Discount %</label>
-              <input id="promo-field-3" type="number" min="0" max="100" className="form-control" value={form.discountPercentage} onChange={(e) => setForm({ ...form, discountPercentage: e.target.value })} required />
-            </div>
-            <div className="col-md-4">
-              <label className="form-label" htmlFor="promo-field-4">Start Date</label>
-              <input id="promo-field-4" type="date" className="form-control" value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} required />
-            </div>
-            <div className="col-md-4">
-              <label className="form-label" htmlFor="promo-field-5">End Date</label>
-              <input id="promo-field-5" type="date" className="form-control" value={form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })} required />
-            </div>
-            <div className="col-md-6">
-              <label className="form-label" htmlFor="promo-field-6">Status</label>
-              <select id="promo-field-6" className="form-select" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
-                <option value="active">Active</option>
-                <option value="inactive">Inactive</option>
-              </select>
-            </div>
-            <div className="col-12">
-              <label className="form-label" htmlFor="promo-field-7">Description</label>
-              <input id="promo-field-7" className="form-control" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
-            </div>
-          </div>
-        </Modal>
+          )}
+        />
       )}
-    </div>
+      {editing && (
+        <PromoForm
+          promo={editing._id ? editing : null}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setEditing(null);
+            reload();
+          }}
+        />
+      )}
+    </>
   );
 }

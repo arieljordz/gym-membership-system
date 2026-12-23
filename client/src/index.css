@@ -638,6 +638,52 @@ h1, h2, h3, .h1, .h2, .h3, .display-1, .display-4, .font-display {
   .scan-result { left: var(--fz-sidebar-width); width: auto; }
 }
 
+/* Charts lag behind a resize: clip them until they catch up. */
+.chart-box { position: relative; overflow: hidden; }
+
+/* ===== Admin ===== */
+.page-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem; margin-bottom: 1rem; }
+.filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; margin-bottom: 1rem; max-width: 760px; }
+.filters-wide { grid-column: 1 / -1; }
+.list-loading { opacity: 0.6; }
+.card-action { margin-top: 0.75rem; }
+.card-action .btn { width: 100%; }
+
+.item-actions { display: flex; align-items: center; justify-content: flex-end; gap: 0.5rem; }
+.switch { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px; margin: 0 auto 0 0; padding: 0; cursor: pointer; }
+.switch .form-check-input { float: none; width: 2.5em; height: 1.4em; margin: 0; cursor: pointer; }
+.switch span { min-width: 1.75rem; }
+
+.share-list { display: grid; gap: 0.9rem; margin: 0; padding: 0; list-style: none; }
+.share-bar { height: 8px; margin-top: 0.35rem; border-radius: 4px; background: var(--bs-tertiary-bg); }
+.share-bar span { display: block; height: 100%; border-radius: 4px; background: var(--fz-brand); }
+
+.review { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+.review-proof {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  min-height: 180px;
+  padding: 0.75rem;
+  border-radius: 0.875rem;
+  background: var(--bs-tertiary-bg);
+  color: var(--bs-body-color);
+  text-align: center;
+}
+.review-proof img { max-width: 100%; max-height: min(60vh, 560px); border-radius: 0.5rem; }
+
+@media (min-width: 768px) {
+  .filters { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); }
+  .filters-wide { grid-column: auto; }
+  .switch { margin: 0 0.5rem 0 0; }
+  .review { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+@media (max-width: 767.98px) {
+  .review-proof img { max-height: 42vh; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after {
     animation-duration: 0.01ms !important;

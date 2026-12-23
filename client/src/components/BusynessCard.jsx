@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, Tooltip } from "chart.js";
 import { Bar } from "react-chartjs-2";
-import { useSelector } from "react-redux";
 import api from "../api/axios.js";
+import useChartColors from "../hooks/useChartColors.js";
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip);
 
@@ -20,7 +20,7 @@ const LAST_HOUR = 23;
 // How busy the gym is now, and typical check-ins per hour over the last 4 weeks.
 export default function BusynessCard({ title = "How busy is the gym?" }) {
   const [data, setData] = useState(null);
-  const dark = useSelector((s) => s.theme.mode === "dark");
+  const { brand, text, line, muted } = useChartColors();
 
   useEffect(() => {
     let alive = true;
@@ -38,8 +38,6 @@ export default function BusynessCard({ title = "How busy is the gym?" }) {
   }, []);
 
   if (!data) return null;
-  const text = dark ? "#a0a9b4" : "#59626e";
-  const line = dark ? "#2e353d" : "#e6e9ed";
   const level = LEVEL[data.level] || LEVEL.unknown;
   const hours = data.typical.filter((t) => t.hour >= FIRST_HOUR && t.hour <= LAST_HOUR);
 
@@ -54,7 +52,7 @@ export default function BusynessCard({ title = "How busy is the gym?" }) {
           <span className="stat-number me-2">{data.current}</span>
           <span className="text-muted">{data.current === 1 ? "person" : "people"} in the gym now</span>
         </div>
-        <div style={{ height: 140 }}>
+        <div className="chart-box" style={{ height: 140 }}>
           <Bar
             data={{
               labels: hours.map((t) => hourLabel(t.hour)),
@@ -62,7 +60,7 @@ export default function BusynessCard({ title = "How busy is the gym?" }) {
                 {
                   label: "Typical check-ins",
                   data: hours.map((t) => t.avgCheckIns),
-                  backgroundColor: hours.map((t) => (t.hour === data.hourNow ? "#fb5607" : dark ? "#4a5460" : "#c5ccd4")),
+                  backgroundColor: hours.map((t) => (t.hour === data.hourNow ? brand : muted)),
                   borderRadius: 3,
                 },
               ],

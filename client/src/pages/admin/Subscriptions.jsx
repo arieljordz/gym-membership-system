@@ -1,44 +1,78 @@
-import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { toast } from "react-toastify";
 import api, { getErrorMessage } from "../../api/axios.js";
 import { useConfirm } from "../../components/ConfirmProvider.jsx";
-import Loader from "../../components/Loader.jsx";
-import Pagination from "../../components/Pagination.jsx";
-import { peso, formatDate, titleCase } from "../../utils/format.js";
+import FilterTabs from "../../components/FilterTabs.jsx";
+import PagedList from "../../components/PagedList.jsx";
+import useLoad from "../../hooks/useLoad.js";
+import usePagedList from "../../hooks/usePagedList.js";
 import { STATUS_BADGE } from "../../utils/constants.js";
+import { dayKey, formatDate, fullName, peso, titleCase } from "../../utils/format.js";
 
 const MAX_FREEZE_DAYS = 90;
-// YYYY-MM-DD in local time, for date inputs.
-const dayFromNow = (n) => {
-  const d = new Date();
-  d.setDate(d.getDate() + n);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const EXPIRING_MS = 7 * 24 * 60 * 60 * 1000;
+const TABS = [
+  ["", "All"],
+  ["active", "Active"],
+  ["expiring", "Ending soon"],
+  ["pending", "Unpaid"],
+  ["frozen", "Frozen"],
+  ["expired", "Expired"],
+  ["cancelled", "Cancelled"],
+];
+const nameOf = (s) => fullName(s.member) || "Deleted member";
+const date = (d) => (d ? formatDate(d) : "-");
+
+// Only the membership currently in effect can be frozen (not a queued renewal).
+const canFreeze = (s) => {
+  const now = Date.now();
+  return s.status === "active" && new Date(s.startDate).getTime() <= now && new Date(s.endDate).getTime() > now;
 };
 
-export default function Subscriptions() {
-  const confirm = useConfirm();
-  const [loading, setLoading] = useState(true);
-  const [subs, setSubs] = useState([]);
-  const [meta, setMeta] = useState({ page: 1, pages: 1 });
-  const [status, setStatus] = useState("");
-  const [page, setPage] = useState(1);
+// The server can't filter by end date, so go through every active membership.
+// Same rule as its "expiring" count: ends within 7 days with no renewal queued.
+const loadExpiring = async () => {
+  const get = async (page) => (await api.get(`/subscriptions?status=active&limit=100&page=${page}`)).data;
+  const first = await get(1);
+  const active = [...first.data];
+  for (let page = 2; page <= first.meta.pages; page += 1) active.push(...(await get(page)).data);
+  const now = Date.now();
+  const end = (s) => new Date(s.endDate).getTime();
+  return active
+    .filter((s) => end(s) >= now && end(s) <= now + EXPIRING_MS)
+    .filter((s) => !active.some((n) => n._id !== s._id && n.member?._id === s.member?._id && new Date(n.startDate).getTime() >= end(s)))
+    .sort((a, b) => end(a) - end(b));
+};
 
-  const load = async () => {
-    setLoading(true);
+const Status = ({ sub }) => (
+  <>
+    <span className={`badge bg-${STATUS_BADGE[sub.status] || "secondary"}`}>
+      {sub.status === "pending" ? "Unpaid" : titleCase(sub.status)}
+    </span>
+    {sub.status === "frozen" && (
+      <div className="small text-muted mt-1">
+        {sub.frozenUntil ? `Until ${formatDate(sub.frozenUntil)}` : "Until resumed"}
+        {sub.freezeReason ? ` · ${sub.freezeReason}` : ""}
+      </div>
+    )}
+  </>
+);
+
+function SubscriptionList({ list, expiring }) {
+  const confirm = useConfirm();
+
+  const save = async (s, action, body) => {
     try {
-      const params = new URLSearchParams({ page, limit: 10 });
-      if (status) params.set("status", status);
-      const { data } = await api.get(`/subscriptions?${params.toString()}`);
-      setSubs(data.data);
-      setMeta(data.meta);
-    } finally {
-      setLoading(false);
+      const { data } = await api.patch(`/subscriptions/${s._id}/${action}`, body);
+      toast.success(data.message);
+      list.reload();
+    } catch (e) {
+      toast.error(getErrorMessage(e));
     }
   };
-
   const freeze = async (s) => {
     const answer = await confirm({
-      title: `Freeze ${s.member?.firstName || "this member"}'s membership?`,
+      title: `Freeze ${nameOf(s)}'s membership?`,
       message: "Gym entry is paused, and the end date moves back by the time it's frozen.",
       confirmLabel: "Freeze membership",
       fields: [
@@ -46,130 +80,124 @@ export default function Subscriptions() {
           name: "until",
           label: "Resume on (optional)",
           type: "date",
-          min: dayFromNow(1),
-          max: dayFromNow(MAX_FREEZE_DAYS),
+          min: dayKey(new Date(), 1),
+          max: dayKey(new Date(), MAX_FREEZE_DAYS),
           help: "Leave blank to freeze until you resume it.",
         },
         { name: "reason", label: "Reason (optional)", maxLength: 200 },
       ],
     });
-    if (!answer) return;
-    try {
-      await api.patch(`/subscriptions/${s._id}/freeze`, {
-        until: answer.until || undefined,
-        reason: answer.reason.trim() || undefined,
-      });
-      toast.success("Membership frozen");
-      load();
-    } catch (e) {
-      toast.error(getErrorMessage(e));
-    }
+    if (answer) await save(s, "freeze", { until: answer.until || undefined, reason: answer.reason.trim() || undefined });
   };
-
-  const unfreeze = async (s) => {
+  const resume = async (s) => {
     const ok = await confirm({
-      title: `Resume ${s.member?.firstName || "this member"}'s membership?`,
+      title: `Resume ${nameOf(s)}'s membership?`,
       message: "They can enter the gym again right away.",
       confirmLabel: "Resume membership",
     });
-    if (!ok) return;
-    try {
-      const { data } = await api.patch(`/subscriptions/${s._id}/unfreeze`);
-      toast.success(data.message);
-      load();
-    } catch (e) {
-      toast.error(getErrorMessage(e));
+    if (ok) await save(s, "unfreeze");
+  };
+
+  const action = (s) => {
+    if (canFreeze(s)) {
+      return (
+        <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => freeze(s)} aria-label={`Freeze ${nameOf(s)}`}>
+          <i className="bi bi-snow me-1" aria-hidden="true" /> Freeze
+        </button>
+      );
     }
+    if (s.status === "frozen") {
+      return (
+        <button type="button" className="btn btn-sm btn-primary" onClick={() => resume(s)} aria-label={`Resume ${nameOf(s)}`}>
+          <i className="bi bi-play-fill me-1" aria-hidden="true" /> Resume
+        </button>
+      );
+    }
+    return null;
   };
-
-  // Only the membership currently in effect can be frozen (not a queued renewal).
-  const canFreeze = (s) => {
-    const now = Date.now();
-    return s.status === "active" && new Date(s.startDate).getTime() <= now && new Date(s.endDate).getTime() > now;
-  };
-
-  useEffect(() => {
-    load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, status]);
 
   return (
-    <div>
-      <div className="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-        <h1 className="page-title mb-0">Subscriptions</h1>
-        <div className="btn-group filter-tabs">
-          {["", "pending", "active", "frozen", "expired", "cancelled"].map((s) => (
-            <button key={s || "all"} className={`btn btn-sm ${status === s ? "btn-primary" : "btn-outline-secondary"}`} onClick={() => { setPage(1); setStatus(s); }}>
-              {s ? titleCase(s) : "All"}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {loading ? (
-        <Loader />
-      ) : (
-        <div className="card border-0 shadow-sm">
-          <div className="table-responsive">
-            <table className="table align-middle mb-0">
-              <thead className="table-light">
-                <tr>
-                  <th>Member</th>
-                  <th>Plan</th>
-                  <th>Price</th>
-                  <th>Start</th>
-                  <th>End</th>
-                  <th>Status</th>
-                  <th className="text-end">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {subs.map((s) => (
-                  <tr key={s._id}>
-                    <td className="fw-semibold">
-                      {s.member?.firstName} {s.member?.lastName}
-                      <div className="small text-muted">{s.member?.email}</div>
-                    </td>
-                    <td>{s.plan?.name || "-"}</td>
-                    <td>{peso(s.finalPrice)}</td>
-                    <td className="small">{s.startDate ? formatDate(s.startDate) : "-"}</td>
-                    <td className="small">{s.endDate ? formatDate(s.endDate) : "-"}</td>
-                    <td>
-                      <span className={`badge bg-${STATUS_BADGE[s.status] || "secondary"}`}>{s.status}</span>
-                      {s.status === "frozen" && (
-                        <div className="small text-muted">
-                          {s.frozenUntil ? `until ${formatDate(s.frozenUntil)}` : "until resumed"}
-                          {s.freezeReason ? ` · ${s.freezeReason}` : ""}
-                        </div>
-                      )}
-                    </td>
-                    <td className="text-end text-nowrap">
-                      {canFreeze(s) && (
-                        <button className="btn btn-sm btn-outline-info" onClick={() => freeze(s)}>
-                          <i className="bi bi-snow me-1" /> Freeze
-                        </button>
-                      )}
-                      {s.status === "frozen" && (
-                        <button className="btn btn-sm btn-info" onClick={() => unfreeze(s)}>
-                          <i className="bi bi-play-fill me-1" /> Resume
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-                {subs.length === 0 && (
-                  <tr>
-                    <td colSpan={7} className="text-center text-muted py-4">
-                      No subscriptions found.
-                    </td>
-                  </tr>
+    <PagedList
+      list={list}
+      what="the subscriptions"
+      label="Subscriptions"
+      empty={
+        expiring
+          ? { icon: "bi-check2-circle", title: "Nothing ending soon", children: "Memberships ending within 7 days show up here, unless they're already renewed." }
+          : { icon: "bi-arrow-repeat", title: "No subscriptions here" }
+      }
+      columns={[
+        {
+          label: "Member",
+          cell: (s) => (
+            <>
+              <div className="fw-semibold">{nameOf(s)}</div>
+              <div className="small text-muted text-break">{s.member?.email}</div>
+            </>
+          ),
+        },
+        { label: "Plan", cell: (s) => s.plan?.name || "-" },
+        { label: "Price", hideBelow: "xl", cell: (s) => peso(s.finalPrice) },
+        { label: "Start", className: "text-nowrap", hideBelow: "xl", cell: (s) => date(s.startDate) },
+        { label: "End", className: "text-nowrap", cell: (s) => date(s.endDate) },
+        { label: "Status", cell: (s) => <Status sub={s} /> },
+        { label: "Actions", className: "text-end text-nowrap", cell: action },
+      ]}
+      card={(s) => {
+        const button = action(s);
+        return (
+          <>
+            <div className="d-flex justify-content-between gap-3">
+              <div className="min-w-0">
+                <div className="fw-semibold">{nameOf(s)}</div>
+                <div className="small text-muted text-break">{s.member?.email}</div>
+                <div className="small text-muted">
+                  {s.plan?.name || "-"} · {peso(s.finalPrice)}
+                </div>
+                {s.startDate && (
+                  <div className="small text-muted">
+                    {date(s.startDate)} to {date(s.endDate)}
+                  </div>
                 )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-      <Pagination page={meta.page} pages={meta.pages} onChange={setPage} />
-    </div>
+              </div>
+              <div className="text-end">
+                <Status sub={s} />
+              </div>
+            </div>
+            {button && <div className="card-action">{button}</div>}
+          </>
+        );
+      }}
+    />
+  );
+}
+
+function ByStatus({ status }) {
+  return <SubscriptionList list={usePagedList("/subscriptions", { status })} />;
+}
+
+function Expiring() {
+  const { data, ...state } = useLoad(loadExpiring);
+  return <SubscriptionList list={{ ...state, items: data, meta: {} }} expiring />;
+}
+
+export default function Subscriptions() {
+  const [params, setParams] = useSearchParams();
+  const wanted = params.get("show") || "";
+  const show = TABS.some(([v]) => v === wanted) ? wanted : "";
+
+  return (
+    <>
+      <div className="page-head">
+        <h1 className="page-title mb-0">Subscriptions</h1>
+        <FilterTabs
+          label="Subscription status"
+          options={TABS}
+          value={show}
+          onChange={(v) => setParams(v ? { show: v } : {}, { replace: true })}
+        />
+      </div>
+      {show === "expiring" ? <Expiring /> : <ByStatus status={show} />}
+    </>
   );
 }

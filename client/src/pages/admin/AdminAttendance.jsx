@@ -1,147 +1,133 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "react-toastify";
-import api, { getErrorMessage } from "../../api/axios.js";
-import Loader from "../../components/Loader.jsx";
-import Pagination from "../../components/Pagination.jsx";
-import { formatDate, formatDateTime } from "../../utils/format.js";
+import { getErrorMessage } from "../../api/axios.js";
+import PagedList from "../../components/PagedList.jsx";
+import usePagedList from "../../hooks/usePagedList.js";
 import { SCAN_RESULT } from "../../utils/constants.js";
 import { downloadFile } from "../../utils/download.js";
+import { formatDate, formatTime, fullName } from "../../utils/format.js";
+
+const nameOf = (l) => fullName(l.member) || (l.scanResult === "not_found" ? "Unknown code" : "Deleted member");
+
+const Result = ({ log }) => {
+  const result = SCAN_RESULT[log.scanResult] || SCAN_RESULT.not_found;
+  return (
+    <>
+      <span className={`badge bg-${result.color}`}>{result.label}</span>
+      {log.method === "manual" && <div className="small text-muted mt-1">Checked in by name</div>}
+    </>
+  );
+};
 
 export default function AdminAttendance() {
-  const [loading, setLoading] = useState(true);
-  const [logs, setLogs] = useState([]);
-  const [meta, setMeta] = useState({ page: 1, pages: 1 });
   const [filters, setFilters] = useState({ result: "", dateFrom: "", dateTo: "" });
-  const [page, setPage] = useState(1);
-
-  const buildParams = () => {
-    const params = new URLSearchParams();
-    if (filters.result) params.set("result", filters.result);
-    if (filters.dateFrom) params.set("dateFrom", filters.dateFrom);
-    if (filters.dateTo) params.set("dateTo", filters.dateTo);
-    return params;
-  };
-
-  const load = async () => {
-    setLoading(true);
-    try {
-      const params = buildParams();
-      params.set("page", page);
-      params.set("limit", 12);
-      const { data } = await api.get(`/attendance?${params.toString()}`);
-      setLogs(data.data);
-      setMeta(data.meta);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page]);
-
-  const applyFilters = (e) => {
-    e.preventDefault();
-    setPage(1);
-    load();
-  };
+  const [busy, setBusy] = useState("");
+  const list = usePagedList("/attendance", filters, 12);
+  const set = (name) => (e) => setFilters((f) => ({ ...f, [name]: e.target.value }));
+  const filtered = Object.values(filters).some(Boolean);
 
   const exportAs = async (format) => {
+    setBusy(format);
     try {
-      const params = buildParams();
+      const params = new URLSearchParams(Object.entries(filters).filter(([, v]) => v));
       params.set("format", format);
-      await downloadFile(`/attendance/export?${params.toString()}`, `attendance.${format === "excel" ? "xlsx" : "pdf"}`);
-    } catch (err) {
-      toast.error(getErrorMessage(err));
+      await downloadFile(`/attendance/export?${params}`, `attendance.${format === "excel" ? "xlsx" : "pdf"}`);
+    } catch (e) {
+      toast.error(getErrorMessage(e));
+    } finally {
+      setBusy("");
     }
   };
 
   return (
-    <div>
-      <div className="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-        <h1 className="page-title mb-0">Attendance Logs</h1>
-        <div>
-          <button className="btn btn-sm btn-outline-success me-2" onClick={() => exportAs("excel")}>
-            <i className="bi bi-file-earmark-excel me-1" /> Excel
+    <>
+      <div className="page-head">
+        <h1 className="page-title mb-0">Attendance</h1>
+        <div className="d-flex gap-2">
+          <button type="button" className="btn btn-outline-secondary" onClick={() => exportAs("excel")} disabled={Boolean(busy)}>
+            <i className="bi bi-file-earmark-excel me-2" aria-hidden="true" />
+            {busy === "excel" ? "Preparing..." : "Excel"}
           </button>
-          <button className="btn btn-sm btn-outline-danger" onClick={() => exportAs("pdf")}>
-            <i className="bi bi-file-earmark-pdf me-1" /> PDF
+          <button type="button" className="btn btn-outline-secondary" onClick={() => exportAs("pdf")} disabled={Boolean(busy)}>
+            <i className="bi bi-file-earmark-pdf me-2" aria-hidden="true" />
+            {busy === "pdf" ? "Preparing..." : "PDF"}
           </button>
         </div>
       </div>
 
-      <form className="row g-2 mb-3" onSubmit={applyFilters}>
-        <div className="col-md-3">
-          <select className="form-select" value={filters.result} onChange={(e) => setFilters({ ...filters, result: e.target.value })}>
-            <option value="">All Results</option>
-            {Object.entries(SCAN_RESULT).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v.label}
+      <div className="filters">
+        <div className="filters-wide">
+          <label className="form-label" htmlFor="log-result">
+            Result
+          </label>
+          <select id="log-result" className="form-select" value={filters.result} onChange={set("result")}>
+            <option value="">All</option>
+            {Object.entries(SCAN_RESULT).map(([value, { label }]) => (
+              <option key={value} value={value}>
+                {label}
               </option>
             ))}
           </select>
         </div>
-        <div className="col-md-3">
-          <input type="date" className="form-control" value={filters.dateFrom} onChange={(e) => setFilters({ ...filters, dateFrom: e.target.value })} />
+        <div>
+          <label className="form-label" htmlFor="log-from">
+            From
+          </label>
+          <input id="log-from" type="date" className="form-control" value={filters.dateFrom} max={filters.dateTo} onChange={set("dateFrom")} />
         </div>
-        <div className="col-md-3">
-          <input type="date" className="form-control" value={filters.dateTo} onChange={(e) => setFilters({ ...filters, dateTo: e.target.value })} />
+        <div>
+          <label className="form-label" htmlFor="log-to">
+            To
+          </label>
+          <input id="log-to" type="date" className="form-control" value={filters.dateTo} min={filters.dateFrom} onChange={set("dateTo")} />
         </div>
-        <div className="col-md-3 d-grid">
-          <button className="btn btn-primary">Filter</button>
-        </div>
-      </form>
+      </div>
 
-      {loading ? (
-        <Loader />
+      {filters.dateFrom && filters.dateTo && filters.dateFrom > filters.dateTo ? (
+        <p role="alert">The "From" date is after the "To" date.</p>
       ) : (
-        <div className="card border-0 shadow-sm">
-          <div className="table-responsive">
-            <table className="table align-middle mb-0">
-              <thead className="table-light">
-                <tr>
-                  <th>Member</th>
-                  <th>Date</th>
-                  <th>Time In</th>
-                  <th>Time Out</th>
-                  <th>Result</th>
-                </tr>
-              </thead>
-              <tbody>
-                {logs.map((l) => {
-                  const sr = SCAN_RESULT[l.scanResult] || SCAN_RESULT.not_found;
-                  return (
-                    <tr key={l._id}>
-                      <td className="fw-semibold">
-                        {l.member?.firstName} {l.member?.lastName}
-                        <div className="small text-muted">{l.member?.email}</div>
-                      </td>
-                      <td>{formatDate(l.date)}</td>
-                      <td className="small">{l.timeIn ? formatDateTime(l.timeIn) : "-"}</td>
-                      <td className="small">{l.timeOut ? formatDateTime(l.timeOut) : "-"}</td>
-                      <td>
-                        <span className={`badge bg-${sr.color}`}>
-                          <i className={`bi ${sr.icon} me-1`} />
-                          {sr.label}
-                        </span>
-                      </td>
-                    </tr>
-                  );
-                })}
-                {logs.length === 0 && (
-                  <tr>
-                    <td colSpan={5} className="text-center text-muted py-4">
-                      No attendance records.
-                    </td>
-                  </tr>
+        <PagedList
+          list={list}
+          what="the attendance log"
+          label="Attendance"
+          empty={{
+            icon: "bi-calendar-check",
+            title: filtered ? "Nothing matches these filters" : "No check-ins yet",
+          }}
+          columns={[
+            {
+              label: "Member",
+              cell: (l) => (
+                <>
+                  <div className="fw-semibold">{nameOf(l)}</div>
+                  <div className="small text-muted text-break">{l.member?.email}</div>
+                </>
+              ),
+            },
+            { label: "Date", className: "text-nowrap", cell: (l) => formatDate(l.date) },
+            { label: "In", className: "text-nowrap", cell: (l) => formatTime(l.timeIn) },
+            { label: "Out", className: "text-nowrap", cell: (l) => formatTime(l.timeOut) },
+            { label: "Result", cell: (l) => <Result log={l} /> },
+          ]}
+          card={(l) => (
+            <div className="d-flex justify-content-between gap-3">
+              <div className="min-w-0">
+                <div className="fw-semibold">{nameOf(l)}</div>
+                <div className="small text-muted">{formatDate(l.date)}</div>
+                {l.timeIn && (
+                  <div className="small text-muted">
+                    In {formatTime(l.timeIn)}
+                    {l.timeOut && `, out ${formatTime(l.timeOut)}`}
+                  </div>
                 )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+              </div>
+              <div className="text-end">
+                <Result log={l} />
+              </div>
+            </div>
+          )}
+        />
       )}
-      <Pagination page={meta.page} pages={meta.pages} onChange={setPage} />
-    </div>
+    </>
   );
 }

@@ -26,3 +26,12 @@ export const formatTime = (d) =>
   d ? new Date(d).toLocaleTimeString("en-PH", { hour: "numeric", minute: "2-digit" }) : "-";
 
 export const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+/** "YYYY-MM-DD" for the local calendar day, `offset` days later. For date inputs. */
+export const dayKey = (d = new Date(), offset = 0) => {
+  const x = new Date(d);
+  x.setDate(x.getDate() + offset);
+  return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
+};
+
+export const fullName = (person) => (person ? `${person.firstName} ${person.lastName}` : "");
