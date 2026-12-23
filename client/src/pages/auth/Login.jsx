@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
 import AuthPage, { FormError } from "../../components/AuthPage.jsx";
+import BusyIcon from "../../components/BusyIcon.jsx";
 import PasswordField from "../../components/PasswordField.jsx";
 import { DEMO_ACCOUNTS } from "../../config.js";
 import { loginUser } from "../../features/auth/authSlice.js";
@@ -71,7 +72,7 @@ export default function Login() {
           autoComplete="current-password"
         />
         <button className="btn btn-primary btn-lg w-100" disabled={busy}>
-          <i className="bi bi-box-arrow-in-right me-2" aria-hidden="true" />
+          <BusyIcon busy={busy} icon="bi-box-arrow-in-right" />
           {busy ? "Signing in..." : "Sign in"}
         </button>
         <Link to="/forgot-password" className="text-center auth-link">

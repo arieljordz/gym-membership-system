@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "react-toastify";
 import api, { getErrorMessage } from "../../api/axios.js";
 import AuthPage, { FormError } from "../../components/AuthPage.jsx";
+import BusyIcon from "../../components/BusyIcon.jsx";
 import PasswordField from "../../components/PasswordField.jsx";
 
 // Also where members registered at the front desk set their first password.
@@ -89,7 +90,7 @@ export default function ResetPassword() {
           autoComplete="new-password"
         />
         <button className="btn btn-primary btn-lg w-100" disabled={busy}>
-          <i className="bi bi-check-lg me-2" aria-hidden="true" />
+          <BusyIcon busy={busy} icon="bi-check-lg" />
           {busy ? "Saving..." : "Save password"}
         </button>
       </form>

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import api, { getErrorMessage } from "../../api/axios.js";
 import AuthPage, { FormError } from "../../components/AuthPage.jsx";
+import BusyIcon from "../../components/BusyIcon.jsx";
 
 export default function ForgotPassword() {
   const [email, setEmail] = useState("");
@@ -58,7 +59,7 @@ export default function ForgotPassword() {
             />
           </div>
           <button className="btn btn-primary btn-lg w-100" disabled={busy}>
-            <i className="bi bi-envelope me-2" aria-hidden="true" />
+            <BusyIcon busy={busy} icon="bi-envelope" />
             {busy ? "Sending..." : "Email me a link"}
           </button>
         </form>
