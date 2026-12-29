@@ -16,10 +16,12 @@ process.env.TZ = timezone;
 
 // How many proxies the host puts in front of this server. The request limits and
 // the audit log use it to find the visitor's own address: too low and visitors
-// share a proxy's address, too high and they can fake theirs.
-const trustProxy = Number(process.env.TRUST_PROXY || 1);
+// share a proxy's address, too high and they can fake theirs. On hosts behind
+// Cloudflare, "cf-connecting-ip" uses the address Cloudflare reports instead.
+const cloudflareIp = /^cf-connecting-ip$/i.test(process.env.TRUST_PROXY || "");
+const trustProxy = cloudflareIp ? 1 : Number(process.env.TRUST_PROXY || 1);
 if (!Number.isInteger(trustProxy) || trustProxy < 0) {
-  throw new Error(`Invalid TRUST_PROXY "${process.env.TRUST_PROXY}" (use a whole number like 1)`);
+  throw new Error(`Invalid TRUST_PROXY "${process.env.TRUST_PROXY}" (use a whole number like 1, or cf-connecting-ip)`);
 }
 
 const env = {
@@ -28,6 +30,7 @@ const env = {
   isTest: process.env.NODE_ENV === "test",
   timezone,
   trustProxy,
+  cloudflareIp,
   port: parseInt(process.env.PORT || "5000", 10),
   // No trailing slash: it is compared with the browser's Origin header and
   // put in front of paths in email links.

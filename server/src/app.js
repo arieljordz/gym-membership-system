@@ -9,6 +9,7 @@ import env from "./config/env.js";
 import routes from "./routes/index.js";
 import { notFound, errorHandler } from "./middleware/error.js";
 import { checkOrigin } from "./middleware/origin.js";
+import { cloudflareVisitorIp } from "./middleware/visitorIp.js";
 import {
   defaultClientDir,
   hasBuild,
@@ -29,6 +30,7 @@ const apiHelmet = helmet({ crossOriginResourcePolicy: { policy: "cross-origin" }
 const pageHelmet = helmet(pageHelmetOptions);
 
 app.set("trust proxy", env.trustProxy);
+if (env.cloudflareIp) app.use(cloudflareVisitorIp);
 if (env.nodeEnv === "development") app.use(morgan("dev"));
 app.use((req, res, next) => {
   const malformed = isMalformed(req);

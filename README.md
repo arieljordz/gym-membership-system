@@ -141,7 +141,7 @@ Open **http://localhost:5173**.
 |----------|-------------|---------|
 | `PORT` | API port | `5000` |
 | `CLIENT_URL` | Address of the site: used in email links, and in production the only site allowed to call the API | `http://localhost:5173` |
-| `TRUST_PROXY` | Number of proxies in front of the server, used to tell visitors apart for the request limits | `1` |
+| `TRUST_PROXY` | How visitors are told apart for the request limits: the number of proxies in front of the server, or `cf-connecting-ip` on hosts behind Cloudflare such as Render | `1` |
 | `MONGODB_URI` | MongoDB connection string | `mongodb://127.0.0.1:27017/gym_membership` |
 | `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET` | JWT signing secrets (must differ) | **required in prod**, ≥ 32 chars |
 | `JWT_ACCESS_EXPIRES` / `JWT_REFRESH_EXPIRES` | Token lifetimes | `15m` / `7d` |
@@ -180,8 +180,8 @@ development, the server is API-only.
 
 Environment variables:
 
-- **Required:** `NODE_ENV=production`, `NODE_VERSION=22`, `CLIENT_URL` (the service's own
-  `https://...onrender.com` address), `MONGODB_URI`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `QR_SECRET`
+- **Required:** `NODE_ENV=production`, `NODE_VERSION=22`, `TRUST_PROXY=cf-connecting-ip`,
+  `CLIENT_URL` (the service's own `https://...onrender.com` address), `MONGODB_URI`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `QR_SECRET`
 - **Needed for payment photos:** `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`
 - **Optional:** `SMTP_USER`, `SMTP_PASS`, `APP_TIMEZONE`, `GYM_NAME`, `GYM_ADDRESS`, `GYM_CONTACT`
   (Render's free plan blocks outgoing email ports, so emails need a paid instance)
