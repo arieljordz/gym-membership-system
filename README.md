@@ -141,6 +141,7 @@ Open **http://localhost:5173**.
 |----------|-------------|---------|
 | `PORT` | API port | `5000` |
 | `CLIENT_URL` | Address of the site: used in email links, and in production the only site allowed to call the API | `http://localhost:5173` |
+| `TRUST_PROXY` | Number of proxies in front of the server, used to tell visitors apart for the request limits | `1` |
 | `MONGODB_URI` | MongoDB connection string | `mongodb://127.0.0.1:27017/gym_membership` |
 | `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET` | JWT signing secrets (must differ) | **required in prod**, ≥ 32 chars |
 | `JWT_ACCESS_EXPIRES` / `JWT_REFRESH_EXPIRES` | Token lifetimes | `15m` / `7d` |

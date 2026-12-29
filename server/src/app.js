@@ -28,7 +28,7 @@ const servesFrontend = env.isProd && hasBuild(clientDir);
 const apiHelmet = helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } });
 const pageHelmet = helmet(pageHelmetOptions);
 
-app.set("trust proxy", 1);
+app.set("trust proxy", env.trustProxy);
 if (env.nodeEnv === "development") app.use(morgan("dev"));
 app.use((req, res, next) => {
   const malformed = isMalformed(req);

@@ -58,6 +58,14 @@ test("invalid APP_TIMEZONE is rejected", () => {
   assert.match(r.stderr, /Invalid APP_TIMEZONE/);
 });
 
+test("invalid TRUST_PROXY is rejected", () => {
+  for (const TRUST_PROXY of ["true", "-1", "1.5"]) {
+    const r = loadEnv({ TRUST_PROXY });
+    assert.notEqual(r.status, 0, TRUST_PROXY);
+    assert.match(r.stderr, /Invalid TRUST_PROXY/);
+  }
+});
+
 test("seed script refuses to run in production", () => {
   const r = run(["src/seed/seed.js"], goodProdEnv);
   assert.notEqual(r.status, 0);

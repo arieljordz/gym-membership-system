@@ -29,6 +29,7 @@ before(async () => {
   t = await setupTestApp({
     NODE_ENV: "production",
     CLIENT_DIST: dir,
+    TRUST_PROXY: "2",
     CLIENT_URL: `${SITE}/`, // the trailing slash must not matter
     JWT_ACCESS_SECRET: "a".repeat(40),
     JWT_REFRESH_SECRET: "b".repeat(40),
@@ -151,6 +152,17 @@ test("pages and files skip the origin check and the API request limit", async ()
     assert.equal(r.headers["ratelimit-remaining"], undefined, p);
   }
   assert.equal(await left(), start - 1);
+});
+
+test("each visitor has their own request count, and a faked address doesn't start a new one", async () => {
+  // With two trusted proxies the visitor is the second address from the right;
+  // anything further left was sent by the visitor and can't be trusted.
+  const left = async (forwardedFor) =>
+    Number((await get("/api/health", { "X-Forwarded-For": forwardedFor })).headers["ratelimit-remaining"]);
+  const first = await left("198.51.100.1, 10.0.0.1");
+  assert.equal(await left("198.51.100.1, 10.0.0.2"), first - 1, "same visitor, other proxy");
+  assert.equal(await left("203.0.113.9, 198.51.100.1, 10.0.0.1"), first - 2, "faked address");
+  assert.equal(await left("198.51.100.2, 10.0.0.1"), first, "another visitor");
 });
 
 test("sign-in works from the site itself and is refused from other sites", async () => {
