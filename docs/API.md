@@ -1,6 +1,8 @@
 # 📡 REST API Reference
 
-Base URL: `http://localhost:5000/api`
+Base URL: `/api` on the site's own address (local development: `http://localhost:5000/api`)
+
+In production, requests from a browser on any other site than `CLIENT_URL` get a `403`.
 
 All responses use a consistent envelope:
 

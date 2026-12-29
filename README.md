@@ -140,7 +140,7 @@ Open **http://localhost:5173**.
 | Variable | Description | Default |
 |----------|-------------|---------|
 | `PORT` | API port | `5000` |
-| `CLIENT_URL` | Frontend origin (CORS) | `http://localhost:5173` |
+| `CLIENT_URL` | Address of the site: used in email links, and in production the only site allowed to call the API | `http://localhost:5173` |
 | `MONGODB_URI` | MongoDB connection string | `mongodb://127.0.0.1:27017/gym_membership` |
 | `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET` | JWT signing secrets (must differ) | **required in prod**, ≥ 32 chars |
 | `JWT_ACCESS_EXPIRES` / `JWT_REFRESH_EXPIRES` | Token lifetimes | `15m` / `7d` |
@@ -148,13 +148,46 @@ Open **http://localhost:5173**.
 | `QR_STATIC_ALLOWED` | Also accept the old fixed (printed / screenshot) QR codes | `false` |
 | `APP_TIMEZONE` | Gym's IANA time zone: day boundaries, reports, dashboard, reminder schedule | `Asia/Manila` |
 | `GYM_NAME` / `GYM_ADDRESS` / `GYM_CONTACT` | Shown on receipts and emails | `FitZone Gym` / — / — |
-| `SMTP_*` / `EMAIL_FROM` | Email delivery (optional; logs to console if unset) | — |
-| `CLOUDINARY_*` | Image uploads (optional; falls back to local `/uploads`) | — |
+| `SMTP_USER` / `SMTP_PASS` | Gmail address and app password for sending email (optional; logs to console if unset) | — |
+| `CLOUDINARY_*` | Image uploads (optional; falls back to local `server/uploads`, which Render wipes on every deploy) | — |
+| `CLIENT_DIST` | Folder with the built client (only needed by tests) | `client/dist` |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Seed admin credentials | see table above |
 
 With `NODE_ENV=production` the API refuses to start if `MONGODB_URI`, `CLIENT_URL`,
 `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` or `QR_SECRET` is missing, too short or
 still a development default, and `npm run seed` refuses to run (it wipes all data).
+
+---
+
+## ☁️ Deployment (Render)
+
+The app runs as **one Render web service**. With `NODE_ENV=production` the server also serves the
+built client from `client/dist`, so pages and API share one address. Without a build, or in
+development, the server is API-only.
+
+| Setting | Value |
+|---------|-------|
+| Service type | Web Service (Node) |
+| Branch | `main` |
+| Root Directory | *(empty)* |
+| Build Command | `npm ci --prefix server && npm ci --prefix client --include=dev && npm run build` |
+| Start Command | `npm start` |
+| Health Check Path | `/api/health` |
+
+`--include=dev` is required: Vite is a dev dependency, and with `NODE_ENV=production` npm would skip it
+("vite: not found").
+
+Environment variables:
+
+- **Required:** `NODE_ENV=production`, `NODE_VERSION=22`, `CLIENT_URL` (the service's own
+  `https://...onrender.com` address), `MONGODB_URI`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `QR_SECRET`
+- **Needed for payment photos:** `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`
+- **Optional:** `SMTP_USER`, `SMTP_PASS`, `APP_TIMEZONE`, `GYM_NAME`, `GYM_ADDRESS`, `GYM_CONTACT`
+  (Render's free plan blocks outgoing email ports, so emails need a paid instance)
+- **Don't set** `PORT` (Render does) or `VITE_API_URL` (the client uses `/api`)
+
+If the address changes, update `CLIENT_URL`: with the wrong value every sign-in is refused with a 403.
+The database must allow the service's outbound IP addresses (Render: **Connect → Outbound**).
 
 ---
 
@@ -208,7 +241,7 @@ exportable from the Attendance page.
 - `npm run dev` — start API with nodemon
 - `npm start` — start API
 - `npm run seed` — seed demo data
-- `npm test` — API tests (Node's built-in test runner). Needs a MongoDB server at
+- `npm test` — API, page-serving and service worker tests (Node's built-in test runner). Needs a MongoDB server at
   `TEST_MONGO_URL` (default `mongodb://127.0.0.1:27017`); each test file uses its
   own throwaway database. CI runs these and the client build on every push/PR.
 
