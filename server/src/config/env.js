@@ -20,7 +20,11 @@ const env = {
   isTest: process.env.NODE_ENV === "test",
   timezone,
   port: parseInt(process.env.PORT || "5000", 10),
-  clientUrl: process.env.CLIENT_URL || "http://localhost:5173",
+  // No trailing slash: it is compared with the browser's Origin header and
+  // put in front of paths in email links.
+  clientUrl: (process.env.CLIENT_URL || "http://localhost:5173").replace(/\/+$/, ""),
+  // Folder with the built client; empty means client/dist. Tests point it elsewhere.
+  clientDist: process.env.CLIENT_DIST || "",
   mongoUri: process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/gym_membership",
   jwt: {
     accessSecret: process.env.JWT_ACCESS_SECRET || "dev_access_secret_change_me",

@@ -5,7 +5,8 @@
  * phone from the pass secret, so all we need offline is the app shell and the
  * last membership response.
  *
- * - Page navigations: network first, fall back to the cached app shell.
+ * - Page navigations: network first, fall back to the cached app shell (also
+ *   when the server is down and the host answers with an error page).
  * - Built assets (/assets/*, icons): cache first (file names are hashed).
  * - A few member GET endpoints: network first, fall back to the last good copy.
  *   Everything else from the API goes straight to the network, uncached.
@@ -54,6 +55,10 @@ self.addEventListener("activate", (event) => {
 
 const isOfflineApi = (url) => OFFLINE_API.some((p) => url.pathname.endsWith(p));
 
+// 502 and up come from the host or a proxy while the server is down or
+// restarting, never from the app itself.
+const isServerDown = (response) => response.status >= 502;
+
 // A cached membership response carries an old serverTime; drop it so the QR
 // uses the phone's clock instead of a stale offset, and flag the copy.
 async function markOffline(response) {
@@ -77,6 +82,10 @@ async function apiNetworkFirst(request) {
   try {
     const response = await fetch(request);
     if (response.ok) cache.put(request, response.clone());
+    if (isServerDown(response)) {
+      const cached = await cache.match(request);
+      if (cached) return markOffline(cached);
+    }
     return response;
   } catch (err) {
     const cached = await cache.match(request);
@@ -89,9 +98,15 @@ async function navigationNetworkFirst(request) {
   try {
     const response = await fetch(request);
     if (response.ok) {
-      const cache = await caches.open(SHELL_CACHE);
-      cache.put("/", response.clone());
+      // Only the app itself may replace the saved shell, not a host's
+      // "waking up" page or a file opened in its own tab.
+      const html = await response.clone().text();
+      if (html.includes('id="root"')) {
+        const cache = await caches.open(SHELL_CACHE);
+        cache.put("/", response.clone());
+      }
     }
+    if (isServerDown(response)) return (await caches.match("/")) || response;
     return response;
   } catch {
     const cached = await caches.match("/");
@@ -116,6 +131,8 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
 
   if (request.mode === "navigate") {
+    // The API may share this address; its responses are not app pages.
+    if (url.pathname.startsWith("/api/")) return;
     event.respondWith(navigationNetworkFirst(request));
     return;
   }

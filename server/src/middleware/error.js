@@ -2,6 +2,7 @@ import env from "../config/env.js";
 import logger from "../utils/logger.js";
 
 export const notFound = (req, res) => {
+  res.set("Cache-Control", "no-store");
   res.status(404).json({
     success: false,
     message: `Route not found: ${req.method} ${req.originalUrl}`,

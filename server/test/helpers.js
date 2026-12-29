@@ -9,7 +9,8 @@ const MONGO_URL = (process.env.TEST_MONGO_URL || "mongodb://127.0.0.1:27017").re
 
 export const PASSWORD = "Passw0rd123";
 
-export const setupTestApp = async () => {
+// `env` overrides variables before the app loads, e.g. to test production mode.
+export const setupTestApp = async (env = {}) => {
   const dbName = `gym_test_${process.pid}_${Date.now()}`;
   process.env.NODE_ENV = "test";
   process.env.MONGODB_URI = `${MONGO_URL}/${dbName}`;
@@ -19,6 +20,7 @@ export const setupTestApp = async () => {
     process.env[k] = "";
   }
   delete process.env.APP_TIMEZONE; // tests assume the default (Asia/Manila)
+  Object.assign(process.env, env);
 
   const { default: mongoose } = await import("mongoose");
   const { default: app } = await import("../src/app.js");
