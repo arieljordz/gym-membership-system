@@ -10,10 +10,16 @@
     "dev:client": "npm --prefix client run dev",
     "start": "npm --prefix server start",
     "build": "npm --prefix client run build",
-    "seed": "npm --prefix server run seed"
+    "seed": "npm --prefix server run seed",
+    "test:e2e:install": "playwright install --only-shell chromium",
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui-port=5056",
+    "test:e2e:report": "playwright show-report e2e/.output/report"
   },
   "devDependencies": {
-    "concurrently": "^9.1.0"
+    "@playwright/test": "^1.66.1",
+    "concurrently": "^9.1.0",
+    "jsqr": "^1.4.0"
   },
   "engines": {
     "node": ">=20.19.0"

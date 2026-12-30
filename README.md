@@ -236,6 +236,25 @@ exportable from the Attendance page.
 
 ---
 
+## 🎭 End-to-end tests (Playwright)
+
+The tests in `e2e/tests` click through the app in Chromium: signing in, page access per role, paying for a
+plan and getting it approved or rejected, scanning the QR pass, the front desk, plan management and the phone layout.
+
+```bash
+npm run install:all         # once: installs the root, server and client packages
+npm run test:e2e:install    # once: downloads the test browser
+npm run test:e2e            # run everything
+npm run test:e2e:ui         # pick and watch tests
+npm run test:e2e:report     # open the last report (screenshots and traces of failures)
+```
+
+Each run builds the client and starts the app on port 5055 with a freshly seeded `gym_e2e` database, so it
+needs a local MongoDB (`TEST_MONGO_URL`, default `mongodb://127.0.0.1:27017`). It doesn't use `server/.env`:
+your own database, email and Cloudinary accounts are never touched. CI runs these tests on every push/PR.
+
+---
+
 ## 📜 Available Scripts
 
 **server**

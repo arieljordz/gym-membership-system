@@ -30,3 +30,6 @@ server/uploads/*
 .vscode/*
 !.vscode/extensions.json
 Thumbs.db
+
+# End-to-end tests (reports, saved sign-ins, test build)
+e2e/.output/
