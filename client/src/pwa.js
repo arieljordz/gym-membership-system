@@ -2,8 +2,8 @@
 //
 // Chrome/Edge/Android fire `beforeinstallprompt` once, often before React has
 // mounted, so we capture it here at module load and let components subscribe.
-// iOS Safari has no install prompt: we detect it so the UI can show the
-// "Share → Add to Home Screen" hint instead.
+// Other browsers have no install prompt: `installSteps` tells the visitor how to
+// install the app by hand.
 
 import serverWatch from "./api/serverWatch.js";
 
@@ -32,6 +32,24 @@ if (typeof window !== "undefined") {
 }
 
 export const canPromptInstall = () => deferredPrompt !== null;
+
+/** How to install the app by hand in this browser. */
+export function installSteps() {
+  const ua = navigator.userAgent;
+  if (isIOS()) {
+    return ["Open this page in Safari.", "Tap the Share button.", 'Choose "Add to Home Screen", then tap Add.'];
+  }
+  if (/android/i.test(ua)) {
+    return ["Open this page in Chrome.", "Open the browser menu.", 'Choose "Install app" or "Add to Home screen".'];
+  }
+  if (/macintosh/i.test(ua) && /safari/i.test(ua) && !/chrome|chromium|edg/i.test(ua)) {
+    return ["Open the File menu.", 'Choose "Add to Dock", then click Add.'];
+  }
+  return [
+    "Open this page in Chrome or Edge.",
+    "Click the install icon in the address bar, or look for an install option in the browser menu.",
+  ];
+}
 
 export function subscribePwa(fn) {
   listeners.add(fn);

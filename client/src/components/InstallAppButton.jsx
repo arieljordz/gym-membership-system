@@ -1,35 +1,32 @@
 import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
-import { canPromptInstall, isIOS, isStandalone, promptInstall, subscribePwa } from "../pwa.js";
+import { canPromptInstall, installSteps, isStandalone, promptInstall, subscribePwa } from "../pwa.js";
+import Modal from "./Modal.jsx";
 
 /**
- * "Install app" button. Renders nothing when the app is already installed or
- * the browser can't install it. On iOS it explains Share → Add to Home Screen.
+ * "Install app" button, hidden only inside the installed app. Opens the
+ * browser's install dialog, or explains the steps when the browser has none.
  */
-export default function InstallAppButton({ className = "btn btn-outline-secondary btn-sm", label = "Install app" }) {
-  const [available, setAvailable] = useState(canPromptInstall());
+export default function InstallAppButton({ className = "btn btn-outline-secondary btn-sm", iconClassName = "me-1" }) {
   const [installed, setInstalled] = useState(isStandalone());
+  const [showSteps, setShowSteps] = useState(false);
 
   useEffect(() => {
-    const unsubscribe = subscribePwa(() => {
-      setAvailable(canPromptInstall());
-      setInstalled(isStandalone());
-    });
+    const update = () => setInstalled(isStandalone());
+    const unsubscribe = subscribePwa(update);
     const mq = window.matchMedia?.("(display-mode: standalone)");
-    const onChange = () => setInstalled(isStandalone());
-    mq?.addEventListener?.("change", onChange);
+    mq?.addEventListener?.("change", update);
     return () => {
       unsubscribe();
-      mq?.removeEventListener?.("change", onChange);
+      mq?.removeEventListener?.("change", update);
     };
   }, []);
 
-  const ios = isIOS();
-  if (installed || (!available && !ios)) return null;
+  if (installed) return null;
 
   const onClick = async () => {
-    if (ios && !available) {
-      toast.info('To install: tap the Share button, then "Add to Home Screen".', { autoClose: 7000 });
+    if (!canPromptInstall()) {
+      setShowSteps(true);
       return;
     }
     const outcome = await promptInstall();
@@ -37,9 +34,23 @@ export default function InstallAppButton({ className = "btn btn-outline-secondar
   };
 
   return (
-    <button type="button" className={className} onClick={onClick} title="Install FitZone on this device">
-      <i className="bi bi-download" aria-hidden="true" />
-      {label && <span className="ms-1 d-none d-md-inline">{label}</span>}
-    </button>
+    <>
+      <button type="button" className={className} onClick={onClick}>
+        <i className={`bi bi-download ${iconClassName}`} aria-hidden="true" />
+        Install app
+      </button>
+      {showSteps && (
+        <Modal title="Install FitZone" size="sm" onClose={() => setShowSteps(false)}>
+          <ol className="mb-3 ps-3">
+            {installSteps().map((step) => (
+              <li key={step} className="mb-2">
+                {step}
+              </li>
+            ))}
+          </ol>
+          <p className="small text-muted mb-0">Already installed? Open FitZone from your home screen or app list.</p>
+        </Modal>
+      )}
+    </>
   );
 }

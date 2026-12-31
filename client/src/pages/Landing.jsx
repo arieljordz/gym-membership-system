@@ -73,13 +73,10 @@ export default function Landing() {
             </span>
             <span className="brand-name">FitZone Gym</span>
           </span>
-          <div className="d-flex gap-2">
-            <InstallAppButton className="btn btn-outline-light" />
-            <Link to="/login" className="btn btn-outline-light">
-              <i className="bi bi-box-arrow-in-right me-2" aria-hidden="true" />
-              Sign in
-            </Link>
-          </div>
+          <Link to="/login" className="btn btn-outline-light">
+            <i className="bi bi-box-arrow-in-right me-2" aria-hidden="true" />
+            Sign in
+          </Link>
         </header>
         <div className="site-width site-hero-grid">
           <div>
@@ -98,6 +95,7 @@ export default function Landing() {
                 <i className="bi bi-card-checklist me-2" aria-hidden="true" />
                 See plans
               </a>
+              <InstallAppButton className="btn btn-outline-light btn-lg" iconClassName="me-2" />
             </div>
           </div>
           <div className="site-pass" aria-hidden="true">

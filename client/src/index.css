@@ -532,6 +532,11 @@ h1, h2, h3, .h1, .h2, .h3, .display-1, .display-4, .font-display {
   .dialog-footer > .btn { flex: 1; }
 }
 
+@media (max-width: 359.98px) {
+  /* Room for the install button. */
+  .topbar .brand-badge { display: none; }
+}
+
 /* ===== Shared page pieces ===== */
 .empty-icon { font-size: 2.5rem; color: var(--bs-secondary-color); }
 .stat-number { font-family: var(--fz-font-display); font-size: 2rem; font-weight: 700; line-height: 1; }

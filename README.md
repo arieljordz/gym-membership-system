@@ -227,12 +227,12 @@ and the page then continues by itself. Requests that change data are never repea
 The page itself comes from the same server, so this only helps **returning** visitors, whose browser has the app
 in its cache. On a first visit the hosting's own loading screen appears instead.
 
-**Installing:** open the deployed site (HTTPS, or `localhost` after `npm run build && npm --prefix client run preview`).
-- Chrome / Edge / Android: use the **Install app** button in the top bar (or the install icon in the address bar).
-- iPhone / iPad (Safari): tap **Share → Add to Home Screen** (the Install button shows this hint).
+**Installing:** the **Install app** button is on the home page, and in the top bar after signing in. Open the deployed site (HTTPS, or `localhost` after `npm run build && npm --prefix client run preview`).
+- Chrome / Edge / Android: the button opens the browser's install dialog.
+- iPhone / iPad, and browsers without that dialog: the button shows the steps, such as **Share → Add to Home Screen**.
 
 The installed app opens on `/dashboard` and has shortcuts to the QR pass and attendance (long-press the icon).
-The service worker is only registered in production builds, so `npm run dev` won't offer installation.
+The service worker is only registered in production builds, so use a production build to test installing.
 
 ---
 
