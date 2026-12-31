@@ -8,7 +8,10 @@ export default function NotificationsMenu() {
   const [unread, setUnread] = useState(0);
 
   useEffect(() => {
+    let loading = false;
     const load = async () => {
+      if (loading) return; // still waiting for the server
+      loading = true;
       try {
         const { data } = await api.get("/notifications");
         setNotifs(data.data);
@@ -16,6 +19,7 @@ export default function NotificationsMenu() {
       } catch {
         /* ignore */
       }
+      loading = false;
     };
     load();
     const t = setInterval(load, 60000);

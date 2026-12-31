@@ -24,11 +24,16 @@ export default function BusynessCard({ title = "How busy is the gym?" }) {
 
   useEffect(() => {
     let alive = true;
-    const load = () =>
+    let loading = false;
+    const load = () => {
+      if (loading) return; // still waiting for the server
+      loading = true;
       api
         .get("/attendance/busyness")
         .then(({ data: r }) => alive && setData(r.data))
-        .catch(() => {});
+        .catch(() => {})
+        .finally(() => (loading = false));
+    };
     load();
     const id = setInterval(load, 5 * 60_000);
     return () => {

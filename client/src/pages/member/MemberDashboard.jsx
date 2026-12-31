@@ -17,7 +17,10 @@ const loadHome = async () => {
     api.get("/subscriptions/membership"),
     api.get("/attendance/mine"),
     // These two aren't saved for offline use; home still opens without them.
-    Promise.all([api.get("/subscriptions/mine"), api.get("/payments/mine")])
+    Promise.all([
+      api.get("/subscriptions/mine", { wakeRetry: false }),
+      api.get("/payments/mine", { wakeRetry: false }),
+    ])
       .then(([subs, pays]) => pendingState(subs.data.data, pays.data.data))
       .catch(() => null),
   ]);

@@ -2,8 +2,10 @@ import { useEffect } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { ToastContainer } from "react-toastify";
+import api from "./api/axios.js";
 import { fetchMe, setInitialized } from "./features/auth/authSlice.js";
 
+import AppNotices from "./components/AppNotices.jsx";
 import Layout from "./components/Layout.jsx";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
 import RoleRoute from "./components/RoleRoute.jsx";
@@ -43,12 +45,18 @@ export default function App() {
 
   useEffect(() => {
     if (token) dispatch(fetchMe());
-    else dispatch(setInitialized(true));
+    else {
+      dispatch(setInitialized(true));
+      // The signed-out forms load nothing, so ask once whether the server is up:
+      // otherwise a visitor would only find out after sending a form.
+      api.get("/health").catch(() => {});
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (
     <>
+      <AppNotices />
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route path="/login" element={<Login />} />

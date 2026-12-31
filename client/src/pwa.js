@@ -5,7 +5,10 @@
 // iOS Safari has no install prompt: we detect it so the UI can show the
 // "Share → Add to Home Screen" hint instead.
 
+import serverWatch from "./api/serverWatch.js";
+
 let deferredPrompt = null;
+let waitingWorker = null; // a new version of the app, ready to take over
 const listeners = new Set();
 const notify = () => listeners.forEach((fn) => fn());
 
@@ -30,7 +33,7 @@ if (typeof window !== "undefined") {
 
 export const canPromptInstall = () => deferredPrompt !== null;
 
-export function subscribeInstall(fn) {
+export function subscribePwa(fn) {
   listeners.add(fn);
   return () => listeners.delete(fn);
 }
@@ -51,6 +54,36 @@ export async function promptInstall() {
 export function registerServiceWorker() {
   if (!("serviceWorker" in navigator) || !import.meta.env.PROD) return;
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("/sw.js").catch(() => {});
+    navigator.serviceWorker
+      .register("/sw.js", { updateViaCache: "none" })
+      .then((registration) => {
+        const check = () => {
+          // Without a controller this is the first install, not an update.
+          if (!registration.waiting || !navigator.serviceWorker.controller) return;
+          waitingWorker = registration.waiting;
+          notify();
+        };
+        check();
+        registration.addEventListener("updatefound", () => {
+          registration.installing?.addEventListener("statechange", check);
+        });
+        // The browser's own check for a new version fails while the server sleeps.
+        serverWatch.onServerBack(() => registration.update().catch(() => {}));
+      })
+      .catch(() => {});
   });
+}
+
+// The app opens from the cache, so a new version waits until the visitor
+// chooses to reload: a half-filled form is never lost.
+export const isUpdateReady = () => waitingWorker !== null;
+
+export function applyUpdate() {
+  const reload = () => window.location.reload();
+  if (waitingWorker?.state !== "installed") {
+    reload(); // another tab already switched to it
+    return;
+  }
+  navigator.serviceWorker.addEventListener("controllerchange", reload, { once: true });
+  waitingWorker.postMessage("activate");
 }

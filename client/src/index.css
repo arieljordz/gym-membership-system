@@ -554,6 +554,13 @@ h1, h2, h3, .h1, .h2, .h3, .display-1, .display-4, .font-display {
 .notice-info { background: var(--bs-info-bg-subtle); color: var(--bs-info-text-emphasis); }
 .notice-success { background: var(--bs-success-bg-subtle); color: var(--bs-success-text-emphasis); }
 
+/* Above every page, in the normal flow so it never covers anything. */
+.app-notices:not(:empty) { display: grid; gap: 0.5rem; padding: calc(0.75rem + env(safe-area-inset-top)) 1rem 0.75rem; }
+.app-notices > .notice { margin-bottom: 0; }
+@media (min-width: 992px) {
+  .app-notices:has(~ .sidebar) { margin-left: var(--fz-sidebar-width); }
+}
+
 .summary > div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.55rem 0; }
 .summary dt { font-weight: 500; }
 .summary dd { margin: 0; text-align: right; }

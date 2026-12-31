@@ -5,43 +5,53 @@
  * phone from the pass secret, so all we need offline is the app shell and the
  * last membership response.
  *
- * - Page navigations: network first, fall back to the cached app shell (also
- *   when the server is down and the host answers with an error page).
+ * It also opens the app at once while the server, which serves these pages
+ * too, is still waking up.
+ *
+ * - Page navigations: the cached app shell. A new build is cached next to it
+ *   and takes over when the visitor chooses to reload (see src/pwa.js).
  * - Built assets (/assets/*, icons): cache first (file names are hashed).
  * - A few member GET endpoints: network first, fall back to the last good copy.
  *   Everything else from the API goes straight to the network, uncached.
  */
-const VERSION = "v2";
-const SHELL_CACHE = `fitzone-shell-${VERSION}`;
+// Filled in by the build (vite.config.js): the version changes with every build
+// that differs, `files` are the built files to cache.
+const BUILD = { version: "dev", files: [] };
+const SHELL_CACHE = `fitzone-shell-${BUILD.version}`;
 const API_CACHE = "fitzone-api"; // cleared by the app on logout
-const SHELL_URLS = [
-  "/manifest.webmanifest",
-  "/icons/icon-192.png",
-  "/icons/icon-512.png",
-  "/icons/icon-maskable-192.png",
-  "/icons/icon-maskable-512.png",
-  "/icons/apple-touch-icon.png",
-];
 
 // API paths (suffix match, so it works whether the API is on /api or another host).
 const OFFLINE_API = ["/subscriptions/membership", "/users/me", "/attendance/mine"];
 
-// Cache index.html plus the hashed JS/CSS it references, so the app opens
-// offline even if the first visit never made a second page load. Fonts and
-// other files are picked up by the runtime cache as they are requested.
+const isHtml = (response) => (response.headers.get("Content-Type") || "").includes("text/html");
+
+// Cache the complete build, or nothing: if any file is missing or replaced by a
+// page of the hosting, the install fails and the browser tries again later.
 async function precacheShell() {
   const cache = await caches.open(SHELL_CACHE);
-  await cache.addAll(SHELL_URLS);
   const response = await fetch("/", { cache: "no-cache" });
-  if (!response.ok) return;
   const html = await response.clone().text();
+  const used = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1]);
+  if (!response.ok || !html.includes('id="root"') || !used.every((file) => BUILD.files.includes(file))) {
+    throw new Error("This is not the page of this build");
+  }
+  await Promise.all(
+    BUILD.files.map(async (file) => {
+      const res = await fetch(file, { cache: "no-cache" });
+      if (!res.ok || isHtml(res)) throw new Error(`Couldn't load ${file}`);
+      await cache.put(file, res);
+    })
+  );
   await cache.put("/", response);
-  const assets = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1]);
-  await cache.addAll([...new Set(assets)]);
 }
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(precacheShell().then(() => self.skipWaiting()));
+  event.waitUntil(precacheShell());
+});
+
+// Sent by the page when the visitor chooses to reload into the new version.
+self.addEventListener("message", (event) => {
+  if (event.data === "activate") self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {
@@ -56,11 +66,12 @@ self.addEventListener("activate", (event) => {
 const isOfflineApi = (url) => OFFLINE_API.some((p) => url.pathname.endsWith(p));
 
 // 502 and up come from the host or a proxy while the server is down or
-// restarting, never from the app itself.
-const isServerDown = (response) => response.status >= 502;
+// restarting, never from the app itself. Neither does a page instead of data.
+const isServerDown = (response) => response.status >= 502 || isHtml(response);
 
 // A cached membership response carries an old serverTime; drop it so the QR
-// uses the phone's clock instead of a stale offset, and flag the copy.
+// uses the phone's clock instead of a stale offset, and flag the copy. The
+// header tells src/api/serverWatch.js that the server itself hasn't answered.
 async function markOffline(response) {
   try {
     const body = await response.clone().json();
@@ -70,7 +81,7 @@ async function markOffline(response) {
     }
     return new Response(JSON.stringify(body), {
       status: 200,
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "X-Saved-Copy": "1" },
     });
   } catch {
     return response;
@@ -81,10 +92,11 @@ async function apiNetworkFirst(request) {
   const cache = await caches.open(API_CACHE);
   try {
     const response = await fetch(request);
-    if (response.ok) cache.put(request, response.clone());
     if (isServerDown(response)) {
       const cached = await cache.match(request);
       if (cached) return markOffline(cached);
+    } else if (response.ok) {
+      cache.put(request, response.clone());
     }
     return response;
   } catch (err) {
@@ -94,34 +106,17 @@ async function apiNetworkFirst(request) {
   }
 }
 
-async function navigationNetworkFirst(request) {
-  try {
-    const response = await fetch(request);
-    if (response.ok) {
-      // Only the app itself may replace the saved shell, not a host's
-      // "waking up" page or a file opened in its own tab.
-      const html = await response.clone().text();
-      if (html.includes('id="root"')) {
-        const cache = await caches.open(SHELL_CACHE);
-        cache.put("/", response.clone());
-      }
-    }
-    if (isServerDown(response)) return (await caches.match("/")) || response;
-    return response;
-  } catch {
-    const cached = await caches.match("/");
-    return cached || Response.error();
-  }
+async function pageCacheFirst(request) {
+  const cache = await caches.open(SHELL_CACHE);
+  return (await cache.match("/")) || fetch(request);
 }
 
 async function assetCacheFirst(request) {
-  const cached = await caches.match(request);
+  const cache = await caches.open(SHELL_CACHE);
+  const cached = await cache.match(request);
   if (cached) return cached;
   const response = await fetch(request);
-  if (response.ok) {
-    const cache = await caches.open(SHELL_CACHE);
-    cache.put(request, response.clone());
-  }
+  if (response.ok && !isHtml(response)) cache.put(request, response.clone());
   return response;
 }
 
@@ -132,8 +127,10 @@ self.addEventListener("fetch", (event) => {
 
   if (request.mode === "navigate") {
     // The API may share this address; its responses are not app pages.
-    if (url.pathname.startsWith("/api/")) return;
-    event.respondWith(navigationNetworkFirst(request));
+    if (/^\/api(\/|$)/i.test(url.pathname)) return;
+    // Neither is a file opened in its own tab.
+    if (/\.[^/]*$/.test(url.pathname)) return;
+    event.respondWith(pageCacheFirst(request));
     return;
   }
   if (isOfflineApi(url)) {

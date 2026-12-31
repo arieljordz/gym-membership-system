@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
-import { canPromptInstall, isIOS, isStandalone, promptInstall, subscribeInstall } from "../pwa.js";
+import { canPromptInstall, isIOS, isStandalone, promptInstall, subscribePwa } from "../pwa.js";
 
 /**
  * "Install app" button. Renders nothing when the app is already installed or
@@ -11,7 +11,7 @@ export default function InstallAppButton({ className = "btn btn-outline-secondar
   const [installed, setInstalled] = useState(isStandalone());
 
   useEffect(() => {
-    const unsubscribe = subscribeInstall(() => {
+    const unsubscribe = subscribePwa(() => {
       setAvailable(canPromptInstall());
       setInstalled(isStandalone());
     });

@@ -58,18 +58,23 @@ export default function Scanner() {
   const busy = useRef(false);
   const ignored = useRef(null); // { pass, text, wholePass, until }
 
+  const occupancyRequests = useRef(0);
   const loadOccupancy = useCallback(async () => {
+    occupancyRequests.current += 1;
     try {
       const { data } = await api.get("/attendance/occupancy");
       setOccupancy(data.data);
     } catch {
       /* not critical */
     }
+    occupancyRequests.current -= 1;
   }, []);
 
   useEffect(() => {
     loadOccupancy();
-    const id = setInterval(loadOccupancy, 60_000);
+    const id = setInterval(() => {
+      if (occupancyRequests.current === 0) loadOccupancy(); // else still waiting for the server
+    }, 60_000);
     return () => clearInterval(id);
   }, [loadOccupancy]);
 

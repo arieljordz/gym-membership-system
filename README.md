@@ -213,6 +213,20 @@ The client ships a web app manifest and a service worker (`client/public/sw.js`,
 only). It caches the app shell and the member's last membership, profile and attendance responses,
 so the live QR opens without signal. The cached data is cleared on logout or when the session expires.
 
+Pages open from the cached app shell, also while the server is down. Each build that differs gets its own
+cache (`client/vite.config.js` fills in the version and file list), and a new version takes over when the
+visitor presses **Reload** in the "A new version is ready" message.
+
+### When the server is asleep
+
+Free hosting stops the server after a quiet period, and starting it again takes up to about a minute. Until
+the server has answered once, `client/src/api/serverWatch.js` watches the GET requests: after 4 seconds, or
+when the server can't be reached, a message appears above the page. Failed requests are retried up to 12 times
+and the page then continues by itself. Requests that change data are never repeated.
+
+The page itself comes from the same server, so this only helps **returning** visitors, whose browser has the app
+in its cache. On a first visit the hosting's own loading screen appears instead.
+
 **Installing:** open the deployed site (HTTPS, or `localhost` after `npm run build && npm --prefix client run preview`).
 - Chrome / Edge / Android: use the **Install app** button in the top bar (or the install icon in the address bar).
 - iPhone / iPad (Safari): tap **Share → Add to Home Screen** (the Install button shows this hint).
@@ -239,7 +253,8 @@ exportable from the Attendance page.
 ## 🎭 End-to-end tests (Playwright)
 
 The tests in `e2e/tests` click through the app in Chromium: signing in, page access per role, paying for a
-plan and getting it approved or rejected, scanning the QR pass, the front desk, plan management and the phone layout.
+plan and getting it approved or rejected, scanning the QR pass, the front desk, plan management, the phone layout,
+and opening the app while the server is asleep or stopped.
 
 ```bash
 npm run install:all         # once: installs the root, server and client packages
@@ -261,7 +276,7 @@ your own database, email and Cloudinary accounts are never touched. CI runs thes
 - `npm run dev` — start API with nodemon
 - `npm start` — start API
 - `npm run seed` — seed demo data
-- `npm test` — API, page-serving and service worker tests (Node's built-in test runner). Needs a MongoDB server at
+- `npm test` — API, page-serving, service worker and sleeping server tests (Node's built-in test runner). Needs a MongoDB server at
   `TEST_MONGO_URL` (default `mongodb://127.0.0.1:27017`); each test file uses its
   own throwaway database. CI runs these and the client build on every push/PR.
 
