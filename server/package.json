@@ -8,6 +8,8 @@
   "scripts": {
     "start": "node server.js",
     "dev": "nodemon server.js",
+    "backup": "node src/scripts/backup.js",
+    "restore": "node src/scripts/restore.js",
     "seed": "node src/seed/seed.js",
     "test": "node --test \"test/**/*.test.js\"",
     "lint": "echo \"(configure eslint as needed)\""

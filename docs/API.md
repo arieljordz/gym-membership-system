@@ -149,6 +149,21 @@ All responses use a consistent envelope:
 
 ---
 
+## Backup — `/backup`
+
+Passwords are sent in the body and share the sign-in page's limit on tries.
+
+| Method | Endpoint | Auth | Description |
+|--------|----------|------|-------------|
+| POST | `/backup/download` | 🛡️ admin | Download all data. Body: `password`. Returns a `.jsonl.gz` file. |
+| POST | `/backup/check` | 🛡️ admin | Check a backup (multipart: `file`) and compare record counts. Changes nothing. |
+| POST | `/backup/restore` | 🛡️ admin | Replace all data (multipart: `password, confirm="RESTORE", file`). Answers `202` once started. |
+| GET | `/backup/status` | 🛡️ admin | Progress and result of the latest restore. |
+
+During a restore every other change gets a `503`. The `X-Data-Version` header changes after a restore.
+
+---
+
 ## Health
 
 | Method | Endpoint | Description |

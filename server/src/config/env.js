@@ -38,6 +38,9 @@ const env = {
   // Folder with the built client; empty means client/dist. Tests point it elsewhere.
   clientDist: process.env.CLIENT_DIST || "",
   mongoUri: process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/gym_membership",
+  // The size limit of the database plan, such as 512 for Atlas's free one. Lets a
+  // restore refuse in time when the old and new data don't fit together.
+  databaseLimitMb: Number(process.env.DATABASE_LIMIT_MB) || 0,
   jwt: {
     accessSecret: process.env.JWT_ACCESS_SECRET || "dev_access_secret_change_me",
     refreshSecret: process.env.JWT_REFRESH_SECRET || "dev_refresh_secret_change_me",

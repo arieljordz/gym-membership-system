@@ -5,6 +5,7 @@ import Subscription from "../models/Subscription.js";
 import Payment from "../models/Payment.js";
 import { nextSequence } from "../models/Counter.js";
 import { ApiError } from "../utils/ApiError.js";
+import { duringChange } from "./maintenanceService.js";
 import { notify } from "./notificationService.js";
 import { randomToken } from "../utils/token.js";
 import { signQrPayload, generateQrDataUrl } from "../utils/qrcode.js";
@@ -60,17 +61,19 @@ export const generateQrPassForSubscription = async (subscription, member) => {
 };
 
 // Returns the pass's rotating-QR secret, creating one for passes issued before
-// rotating codes existed.
+// rotating codes existed. Runs while a page is only being viewed, hence duringChange.
 export const ensurePassSecret = async (passId) => {
   const pass = await QRPass.findById(passId).select("+secret");
   if (!pass) return null;
   if (pass.secret) return pass.secret;
   const secret = randomToken(32);
-  const updated = await QRPass.findOneAndUpdate(
-    { _id: passId, secret: { $exists: false } },
-    { $set: { secret } },
-    { returnDocument: "after" }
-  ).select("+secret");
+  const updated = await duringChange(() =>
+    QRPass.findOneAndUpdate(
+      { _id: passId, secret: { $exists: false } },
+      { $set: { secret } },
+      { returnDocument: "after" }
+    ).select("+secret")
+  );
   return updated ? updated.secret : (await QRPass.findById(passId).select("+secret")).secret;
 };
 

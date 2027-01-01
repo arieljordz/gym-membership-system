@@ -32,6 +32,7 @@ import Members from "./pages/admin/Members.jsx";
 import Subscriptions from "./pages/admin/Subscriptions.jsx";
 import AdminAttendance from "./pages/admin/AdminAttendance.jsx";
 import Reports from "./pages/admin/Reports.jsx";
+import Backup from "./pages/admin/Backup.jsx";
 import Insights from "./pages/admin/Insights.jsx";
 
 import Scanner from "./pages/staff/Scanner.jsx";
@@ -89,6 +90,7 @@ export default function App() {
               <Route path="/admin/attendance" element={<AdminAttendance />} />
               <Route path="/admin/reports" element={<Reports />} />
               <Route path="/admin/insights" element={<Insights />} />
+              <Route path="/admin/backup" element={<Backup />} />
             </Route>
           </Route>
         </Route>

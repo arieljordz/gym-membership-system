@@ -10,6 +10,7 @@ import dashboardRoutes from "./dashboardRoutes.js";
 import reportRoutes from "./reportRoutes.js";
 import notificationRoutes from "./notificationRoutes.js";
 import frontDeskRoutes from "./frontDeskRoutes.js";
+import backupRoutes from "./backupRoutes.js";
 
 const router = Router();
 
@@ -28,5 +29,6 @@ router.use("/dashboard", dashboardRoutes);
 router.use("/reports", reportRoutes);
 router.use("/notifications", notificationRoutes);
 router.use("/front-desk", frontDeskRoutes);
+router.use("/backup", backupRoutes);
 
 export default router;

@@ -143,6 +143,7 @@ erDiagram
 | **attendancelogs** | `member`, `date`, `scanResult` | created on each scan; `timeOut` set on second scan of the day |
 | **notifications** | `user`, `isRead` | in-app + optional email |
 | **auditlogs** | `actor`, `createdAt` | fire-and-forget admin action trail |
+| **maintenance** | `_id`: `lock`, `swap`, `restore`, `data` | change lock and progress of a backup restore; `restore_tmp_*` collections only exist while one runs |
 
 ## Core Workflow
 

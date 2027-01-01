@@ -1,4 +1,5 @@
 import axios from "axios";
+import { watchDataVersion } from "./dataVersion.js";
 import serverWatch from "./serverWatch.js";
 
 const api = axios.create({
@@ -16,8 +17,12 @@ api.interceptors.request.use((config) => {
 let refreshing = null;
 
 api.interceptors.response.use(
-  (res) => res,
+  (res) => {
+    watchDataVersion(res);
+    return res;
+  },
   async (error) => {
+    watchDataVersion(error.response);
     const original = error.config;
     const status = error.response?.status;
 
@@ -36,8 +41,10 @@ api.interceptors.response.use(
           original.headers.Authorization = `Bearer ${newToken}`;
           return api(original);
         }
-      } catch {
+      } catch (refreshError) {
         refreshing = null;
+        // Busy restoring a backup: the sign-in can still be good afterwards.
+        if (refreshError.response?.status === 503) return Promise.reject(refreshError);
         localStorage.removeItem("accessToken");
         localStorage.removeItem("refreshToken");
         if ("caches" in window) caches.delete("fitzone-api").catch(() => {});

@@ -38,7 +38,8 @@ export const errorHandler = (err, req, res, next) => {
     message = "Token expired";
   }
 
-  if (statusCode >= 500) logger.error(err);
+  // Expected refusals, such as during a restore, aren't errors.
+  if (statusCode >= 500 && !err.isOperational) logger.error(err);
 
   res.status(statusCode).json({
     success: false,

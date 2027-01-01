@@ -42,6 +42,7 @@ notifications, dashboards, and exportable reports (PDF/Excel).
   run-rate, revenue vs the previous 30 days, memberships expiring unrenewed, promo performance
 - **Occupancy & peak hours** card on the admin dashboard
 - **Attendance** — filter, view, export (Excel/PDF)
+- **Backup and restore** (admin) — download all data as one file and put it back
 - **Reports** — membership / revenue / attendance, export as PDF or Excel
 - Automated **expiry reminders** (7 / 3 / 1 days, skipped once renewed) + auto-expire and auto-resume of
   frozen memberships via an hourly scheduler
@@ -151,6 +152,7 @@ Open **http://localhost:5173**.
 | `GYM_NAME` / `GYM_ADDRESS` / `GYM_CONTACT` | Shown on receipts and emails | `FitZone Gym` / — / — |
 | `SMTP_USER` / `SMTP_PASS` | Gmail address and app password for sending email (optional; logs to console if unset) | — |
 | `CLOUDINARY_*` | Image uploads (optional; falls back to local `server/uploads`, which Render wipes on every deploy) | — |
+| `DATABASE_LIMIT_MB` | Size limit of the database plan, such as `512` on Atlas's free one; lets a restore refuse in time when it won't fit (optional) | — |
 | `CLIENT_DIST` | Folder with the built client (only needed by tests) | `client/dist` |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Seed admin credentials | see table above |
 
@@ -236,6 +238,44 @@ The service worker is only registered in production builds, so use a production 
 
 ---
 
+## 💾 Backup & Restore
+
+**On the Backup page (admin):** *Download a backup* saves everything in one file; *Restore a backup* checks a file,
+shows the record counts now and in the backup, makes you download a backup of now, and then replaces all data.
+Both ask for your password again. During a restore nobody can change anything; afterwards members and staff sign in
+again and open devices reload.
+
+| | Downloaded file | `npm run backup` |
+|---|---|---|
+| Members, staff, plans, promotions, subscriptions, payments, check-ins, QR passes, notifications, receipt counters | ✅ | ✅ |
+| Admin accounts, activity log | — | ✅ |
+| Sign-in sessions, email and reset links, sent-reminder marks | — | — |
+| Payment photos (only their links) and the values in `.env` | — | — |
+
+**Keep backups private.** They hold personal data, password hashes and the keys of the QR passes.
+
+**On the server**, from the `server` folder:
+
+```bash
+npm run backup                              # saves the database in MONGODB_URI to server/backups (ignored by git)
+npm run restore -- <file> <new database>    # only into an empty database; a name or a full mongodb:// address
+```
+
+To use the production settings: `node --env-file=.env.production src/scripts/backup.js`. Render wipes its disk on
+every deploy, so run this on your own computer. After losing everything: restore into a new database, set `MONGODB_URI` to it and
+restart the app. Use a file from `npm run backup` for that, because a downloaded file has no admin login.
+
+Good to know:
+- A restore never changes admin accounts, and never lowers the receipt counter: numbers that were already given out
+  aren't used again.
+- It is all or nothing. The data is loaded into temporary tables (`restore_tmp_...`) and swapped in at the end, so the
+  database briefly needs room for both. A server that stops during the swap finishes it at the next start.
+- The page accepts files up to 50 MB (400 MB unpacked); the command has no limit.
+- After changing a model so that old records no longer fit, raise `format.version` in
+  `server/src/services/backup/format.js`. A new collection must be added to `tables.js` next to it.
+
+---
+
 ## 📊 Reports & Exports
 
 Admin can export **membership**, **revenue**, and **attendance** reports as **Excel**
@@ -276,6 +316,7 @@ your own database, email and Cloudinary accounts are never touched. CI runs thes
 - `npm run dev` — start API with nodemon
 - `npm start` — start API
 - `npm run seed` — seed demo data
+- `npm run backup` / `npm run restore` — see [Backup & Restore](#-backup--restore)
 - `npm test` — API, page-serving, service worker and sleeping server tests (Node's built-in test runner). Needs a MongoDB server at
   `TEST_MONGO_URL` (default `mongodb://127.0.0.1:27017`); each test file uses its
   own throwaway database. CI runs these and the client build on every push/PR.

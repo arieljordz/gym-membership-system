@@ -11,7 +11,7 @@ test("every page in the admin menu opens without errors", async ({ page }) => {
 
   await page.goto("/admin");
   const links = page.locator(".sidebar nav").getByRole("link");
-  await expect(links).toHaveCount(11);
+  await expect(links).toHaveCount(12);
   for (const link of await links.all()) {
     await link.click();
     await expect(page).toHaveURL(await link.getAttribute("href"));

@@ -20,7 +20,7 @@ export default defineConfig({
     { name: "setup", testMatch: "auth.setup.mjs" },
     {
       name: "desktop",
-      testIgnore: ["mobile.spec.mjs", "auth.setup.mjs"],
+      testIgnore: ["mobile.spec.mjs", "backup.spec.mjs", "auth.setup.mjs"],
       use: { ...devices["Desktop Chrome"] },
       dependencies: ["setup"],
     },
@@ -29,6 +29,13 @@ export default defineConfig({
       testMatch: "mobile.spec.mjs",
       use: { ...devices["Pixel 7"] },
       dependencies: ["setup"],
+    },
+    {
+      // Last and alone: it replaces all data and signs everyone out.
+      name: "backup",
+      testMatch: "backup.spec.mjs",
+      use: { ...devices["Desktop Chrome"] },
+      dependencies: ["desktop", "mobile"],
     },
   ],
   webServer: {

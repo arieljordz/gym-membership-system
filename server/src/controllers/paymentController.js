@@ -13,6 +13,7 @@ import {
   assignReceiptNumber,
 } from "../services/membershipService.js";
 import { sendReceiptPdf } from "../utils/receipt.js";
+import { duringChange } from "../services/maintenanceService.js";
 import { notify } from "../services/notificationService.js";
 import { recordAudit } from "../middleware/audit.js";
 
@@ -127,14 +128,14 @@ export const getPaymentProof = asyncHandler(async (req, res) => {
 // GET /payments/:id/receipt — PDF receipt for an approved payment.
 // Available to the paying member, admins and front-desk staff.
 export const getReceipt = asyncHandler(async (req, res) => {
-  const found = await Payment.findById(req.params.id).select("member status");
+  const found = await Payment.findById(req.params.id).select("member status receiptNumber");
   if (!found) throw ApiError.notFound("Payment not found");
   const isOwner = String(found.member) === String(req.user._id);
   if (!isOwner && !["admin", "staff"].includes(req.user.role)) throw ApiError.forbidden();
   if (found.status !== "approved") throw ApiError.badRequest("Receipts are available for approved payments only");
 
   // Payments approved before receipts existed get their number on first request.
-  await assignReceiptNumber(found._id);
+  if (!found.receiptNumber) await duringChange(() => assignReceiptNumber(found._id));
   const payment = await Payment.findById(found._id)
     .populate("member", "firstName lastName email")
     .populate("reviewedBy", "firstName lastName")

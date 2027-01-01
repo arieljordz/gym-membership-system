@@ -4,6 +4,7 @@ import AttendanceLog from "../models/AttendanceLog.js";
 import { notify } from "./notificationService.js";
 import logger from "../utils/logger.js";
 import env from "../config/env.js";
+import { duringChange } from "./maintenanceService.js";
 import { claimJob, releaseJob } from "../models/JobRun.js";
 import { resumeSubscription } from "./membershipService.js";
 import { escapeHtml } from "../utils/html.js";
@@ -15,8 +16,8 @@ const REMINDER_HOUR = 8;
 
 // Resume frozen memberships whose freeze end date has arrived. The end date is
 // extended by the planned freeze length (frozenUntil - frozenAt), not by however
-// late this hourly job happens to run.
-export const resumeDueFreezes = async () => {
+// late this hourly job happens to run. `quiet` tells the members nothing.
+export const resumeDueFreezes = async ({ quiet = false } = {}) => {
   const due = await Subscription.find({ status: "frozen", frozenUntil: { $lte: new Date() } })
     .select("_id frozenUntil member")
     .populate("member", "firstName email");
@@ -25,7 +26,7 @@ export const resumeDueFreezes = async () => {
     try {
       const { subscription } = await resumeSubscription(sub._id, { at: sub.frozenUntil });
       resumed++;
-      if (sub.member) {
+      if (sub.member && !quiet) {
         await notify({
           user: sub.member,
           type: "subscription_resumed",
@@ -171,9 +172,12 @@ export const runScheduledJobs = async (now = new Date()) => {
 
 export const startSchedulers = () => {
   if (env.isTest) return;
-  cron.schedule("0 * * * *", () => runScheduledJobs(), { timezone: env.timezone });
+  // Skipped while a backup is being restored; the next run catches up.
+  const runUnlessBusy = () =>
+    duringChange(() => runScheduledJobs()).catch((e) => logger.warn("Scheduled jobs skipped:", e.message));
+  cron.schedule("0 * * * *", runUnlessBusy, { timezone: env.timezone });
   // Catch up right away after a deploy, restart or wake-up.
-  setTimeout(() => runScheduledJobs(), 5_000);
+  setTimeout(runUnlessBusy, 5_000);
   logger.info(
     `Schedulers started (hourly, ${env.timezone}; expiry reminders daily from ${REMINDER_HOUR}:00)`
   );

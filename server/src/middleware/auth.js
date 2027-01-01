@@ -22,6 +22,13 @@ export const protect = asyncHandler(async (req, res, next) => {
   if (!user) throw ApiError.unauthorized("User no longer exists");
   if (user.status === "disabled") throw ApiError.forbidden("Account is disabled");
 
+  // A restore replaced everyone's account except the admins': tokens from before
+  // it are no longer good.
+  const { data } = req.maintenance || {};
+  if (data && user.role !== "admin" && decoded.iat < data.signedOutBefore) {
+    throw ApiError.unauthorized("Please sign in again");
+  }
+
   req.user = user;
   next();
 });

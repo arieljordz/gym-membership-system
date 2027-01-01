@@ -1,17 +1,10 @@
 import { Router } from "express";
 import { body } from "express-validator";
-import rateLimit from "express-rate-limit";
+import { authLimiter } from "../middleware/authLimiter.js";
 import { validate } from "../middleware/validate.js";
 import * as auth from "../controllers/authController.js";
 
 const router = Router();
-
-const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 50,
-  standardHeaders: true,
-  legacyHeaders: false,
-});
 
 const strongPassword = body("password")
   .isLength({ min: 8 })

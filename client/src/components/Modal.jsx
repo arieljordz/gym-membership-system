@@ -11,13 +11,13 @@ const stack = [];
  * Accessible dialog; a bottom sheet on phones. Keeps keyboard focus inside,
  * closes on Escape or a click outside, and gives focus back when it closes.
  * Pass `onSubmit` to make the body and footer one form. Sizes: sm, lg, or flow
- * (full screen on phones).
+ * (full screen on phones). While `locked` it can't be closed.
  */
-export default function Modal({ title, onClose, onSubmit, footer, size = "", closeOnBackdrop = true, children }) {
+export default function Modal({ title, onClose, onSubmit, footer, size = "", closeOnBackdrop = true, locked = false, children }) {
   const titleId = useId();
   const ref = useRef(null);
   const closeRef = useRef(onClose);
-  closeRef.current = onClose;
+  closeRef.current = locked ? () => {} : onClose;
 
   useEffect(() => {
     const dialog = ref.current;
@@ -57,7 +57,7 @@ export default function Modal({ title, onClose, onSubmit, footer, size = "", clo
 
   const Body = onSubmit ? "form" : "div";
   return createPortal(
-    <div className="dialog-backdrop" onMouseDown={(e) => closeOnBackdrop && e.target === e.currentTarget && onClose()}>
+    <div className="dialog-backdrop" onMouseDown={(e) => closeOnBackdrop && e.target === e.currentTarget && closeRef.current()}>
       <div
         ref={ref}
         className={`dialog ${size ? `dialog-${size}` : ""}`}
@@ -70,7 +70,7 @@ export default function Modal({ title, onClose, onSubmit, footer, size = "", clo
           <h2 className="dialog-title" id={titleId}>
             {title}
           </h2>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
+          <button type="button" className="icon-btn" onClick={onClose} disabled={locked} aria-label="Close">
             <i className="bi bi-x-lg" aria-hidden="true" />
           </button>
         </div>

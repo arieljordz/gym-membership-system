@@ -24,6 +24,9 @@ npm-debug.log*
 server/uploads/*
 !server/uploads/.gitkeep
 
+# Backups hold private data
+backups/
+
 # Editor / OS
 .DS_Store
 .idea/
